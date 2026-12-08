@@ -27,11 +27,12 @@ Use headphones on both sides so the video sound does not echo into the mic.
 ## Notes
 
 - Some videos have embedding disabled by their owner, and some anime is region-locked; those videos will not play here. Most YouTube videos work.
-- Voice chat is peer-to-peer (WebRTC via PeerJS); nothing is recorded or stored.
+- Voice chat is peer-to-peer (WebRTC); nothing is recorded or stored.
+- Room signaling uses several free public MQTT-over-WebSocket brokers in parallel (any one working is enough), with STUN + free TURN relays so strict NAT / mobile data can still connect. Earlier builds depended on a single broker, which failed on some networks.
 
 ## Tech stack
 
 - Single-file HTML/CSS/JavaScript, no build step
 - YouTube IFrame Player API for playback and sync
-- PeerJS (WebRTC data + audio) for room connection, sync messages and voice chat
+- Raw WebRTC (data channel + audio) for sync messages and voice chat; MQTT-over-WebSocket public brokers for signaling, with automatic fallback and reconnect
 - Hosted free on GitHub Pages

@@ -366,7 +366,6 @@
 <audio id="remoteAudio" autoplay playsinline></audio>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (function(){
   "use strict";
@@ -387,11 +386,11 @@
     remoteAudio:$("remoteAudio"), toast:$("toast"), tapPlay:$("tapPlay")
   };
 
-  var PEER_PREFIX = "ytwt-room-";
-  var state = {
+    var state = {
     role:null,            // "host" | "guest"
     code:null,
-    peer:null, conn:null, call:null,
+    signaling:null, pc:null, dc:null, inRoom:false, myId:null, remoteId:null,
+    onSignalReady:null, joinTimer:null, iceTimer:null, iceRestarts:0,
     connected:false, friendName:null,
     localStream:null, micOn:false, micDenied:false,
     player:null, ytReady:false, videoId:null, playerReady:false,
@@ -400,7 +399,7 @@
     playerState:null, ended:false,
     suppressPlayUntil:0, suppressPauseUntil:0, suppressSeekUntil:0,
     sessionGen:0, connectTimer:null, heartbeatTimer:null,
-    codeRetries:0, audioWarned:false, tapTimer:null
+    audioWarned:false, tapTimer:null
   };
 
   /* ---------------- helpers ---------------- */
@@ -668,9 +667,9 @@
 
   /* ---------------- sync messaging ---------------- */
   function send(obj){
-    if (!state.conn || !state.conn.open) return;
+    if (!state.dc || state.dc.readyState !== "open") return;
     obj.seq = ++state.seq;
-    try { state.conn.send(obj); } catch(e){}
+    try { state.dc.send(JSON.stringify(obj)); } catch(e){}
   }
   function sendSync(kind){
     if (!state.connected || !state.videoId) return;
@@ -840,13 +839,21 @@
   }
   function replaceCallTrack(stream){
     try {
-      if (!state.call || !state.call.peerConnection) return;
+      if (!state.pc) return;
       var track = stream.getAudioTracks()[0];
       if (!track) return;
-      var senders = state.call.peerConnection.getSenders();
+      var senders = state.pc.getSenders();
       for (var i=0;i<senders.length;i++){
-        if (senders[i].track && senders[i].track.kind === "audio"){ senders[i].replaceTrack(track); break; }
+        if (senders[i].track && senders[i].track.kind === "audio"){
+          senders[i].replaceTrack(track);
+          return;
+        }
       }
+      /* No audio sender yet (mic granted late): add the track and renegotiate
+         so the friend actually starts hearing this side. */
+      state.pc.addTrack(track, stream);
+      if (state.role === "host") makeOffer(state.sessionGen, false);
+      else if (state.signaling) state.signaling.publish({ kind:"restart-request", to:state.remoteId });
     } catch(e){}
   }
   function refreshMicUI(){
@@ -917,45 +924,300 @@
     } catch(e){}
   }
 
-  /* ---------------- peer connection ---------------- */
-  function ensurePeerLib(cb){
-    if (typeof window.Peer !== "undefined") { cb(true); return; }
-    /* First script load may have failed transiently; retry once before giving up. */
-    var s = document.createElement("script");
-    s.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
-    s.onload = function(){ cb(typeof window.Peer !== "undefined"); };
-    s.onerror = function(){ cb(false); };
-    document.head.appendChild(s);
-  }
-  function peerLibFailed(){
-    els.createBtn.disabled = false; els.joinBtn.disabled = false;
-    els.leaveBtn.classList.add("hidden");
-    setStatus("err", "Connection wali library load nahi hui. Internet check karke page refresh karo.");
-    toast("Connection wali library load nahi hui. Internet check karke page refresh karo.");
-  }
-  function setConnectedUI(connected){
-    state.connected = connected;
-    els.syncBtn.disabled = !connected;
-    els.chatInput.disabled = !connected;
-    els.chatSend.disabled = !connected;
-    els.leaveBtn.classList.toggle("hidden", !(connected || state.peer));
-    els.createBtn.disabled = !!state.peer;
-    els.joinBtn.disabled = !!state.peer;
-    updateSyncNote(); refreshMicUI();
-  }
-  function wireConn(conn){
-    /* A rejoining friend replaces the old connection; close the stale one so its
-       late "close" event cannot tear down the fresh session. */
-    if (state.conn && state.conn !== conn){
-      var stale = state.conn;
-      state.conn = conn;
-      try { stale.close(); } catch(e){}
-    } else {
-      state.conn = conn;
+  /* ---------------- room connection (signaling + WebRTC) ----------------
+     Signaling runs over several free public MQTT-over-WebSocket brokers in
+     parallel: any ONE of them working is enough for the two browsers to find
+     each other. (The old build depended on a single broker, 0.peerjs.com;
+     when that one socket was blocked/slow on the user's network, room
+     creation failed outright.) Media + sync data then flow peer-to-peer. */
+  var SIGNAL_BROKERS = [
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://test.mosquitto.org:8081/mqtt",
+    "wss://mqtt.eclipseprojects.io:443/mqtt"
+  ];
+  /* Test/debug override: ?signal=ws://127.0.0.1:9001/mqtt */
+  try {
+    var signalOverride = new URLSearchParams(location.search).get("signal");
+    if (signalOverride) SIGNAL_BROKERS = [signalOverride];
+  } catch(e){}
+  var ICE_SERVERS = [
+    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+    { urls: "stun:stun.cloudflare.com:3478" },
+    { urls: "stun:global.stun.twilio.com:3478" },
+    /* Free public TURN relays (Open Relay Project demo credentials, published
+       by the project for exactly this use) so strict NAT / mobile data in
+       Pakistan and elsewhere can still connect when direct UDP is blocked. */
+    { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443",
+             "turns:openrelay.metered.ca:443"],
+      username: "openrelayproject", credential: "openrelayproject" },
+    { urls: "turn:0.peerjs.com:3478", username: "peerjs", credential: "peerjsp" }
+  ];
+
+  function roomTopic(code){
+    /* Topic is a hash of the code so the code itself is not sitting in a
+       public broker's topic list; both sides derive the same topic. */
+    var raw = "ytwt-v2:" + code.toLowerCase();
+    if (window.crypto && crypto.subtle && crypto.subtle.digest){
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)).then(function(buf){
+        var hex = Array.prototype.map.call(new Uint8Array(buf), function(b){
+          return ("0" + b.toString(16)).slice(-2);
+        }).join("");
+        return "ytwt/v2/" + hex.slice(0, 40);
+      });
     }
-    conn.on("open", function(){
-      if (state.conn !== conn) return;
+    return Promise.resolve("ytwt/v2/" + code.toLowerCase());
+  }
+
+  /* ---- minimal MQTT 3.1.1 client over WebSocket (QoS 0 pub/sub only) ---- */
+  function mqttPacket(type, body){
+    var out = [type], len = body.length;
+    do { var d = len % 128; len = Math.floor(len / 128); if (len > 0) d |= 128; out.push(d); } while (len > 0);
+    return new Uint8Array(out.concat(Array.prototype.slice.call(body)));
+  }
+  function mqttString(s){
+    var bytes = new TextEncoder().encode(s);
+    var out = new Uint8Array(2 + bytes.length);
+    out[0] = bytes.length >> 8; out[1] = bytes.length & 255;
+    out.set(bytes, 2);
+    return out;
+  }
+  function concatBytes(parts){
+    var total = 0, i;
+    for (i = 0; i < parts.length; i++) total += parts[i].length;
+    var out = new Uint8Array(total), off = 0;
+    for (i = 0; i < parts.length; i++){ out.set(parts[i], off); off += parts[i].length; }
+    return out;
+  }
+
+  function MqttLink(url, topic, onMessage, onState){
+    this.url = url; this.topic = topic;
+    this.onMessage = onMessage; this.onState = onState;
+    this.ws = null; this.connected = false; this.closed = false;
+    this.buffer = new Uint8Array(0);
+    this.backoff = 1000; this.reconnectTimer = null; this.pingTimer = null;
+    this.clientId = "ytwt-" + Math.random().toString(36).slice(2, 12);
+  }
+  MqttLink.prototype.start = function(){
+    if (this.closed) return;
+    var self = this, ws;
+    try { ws = new WebSocket(this.url, "mqtt"); }
+    catch(e){ this.scheduleReconnect(); return; }
+    this.ws = ws;
+    ws.binaryType = "arraybuffer";
+    var connectTimeout = setTimeout(function(){
+      try { ws.close(); } catch(e){}
+    }, 9000);
+    ws.onopen = function(){
+      var body = concatBytes([
+        mqttString("MQTT"),
+        new Uint8Array([4, 2, 0, 30]), /* MQTT 3.1.1, clean session, keepalive 30s */
+        mqttString(self.clientId)
+      ]);
+      try { ws.send(mqttPacket(0x10, body)); } catch(e){}
+    };
+    ws.onmessage = function(ev){
+      self.buffer = concatBytes([self.buffer, new Uint8Array(ev.data)]);
+      self.drain(connectTimeout);
+    };
+    ws.onerror = function(){ try { ws.close(); } catch(e){} };
+    ws.onclose = function(){
+      clearTimeout(connectTimeout);
+      var was = self.connected;
+      self.connected = false;
+      clearInterval(self.pingTimer); self.pingTimer = null;
+      if (was) self.onState(false);
+      self.scheduleReconnect();
+    };
+  };
+  MqttLink.prototype.scheduleReconnect = function(){
+    if (this.closed || this.reconnectTimer) return;
+    var self = this;
+    var delay = this.backoff + Math.random() * 600;
+    this.backoff = Math.min(this.backoff * 2, 12000);
+    this.reconnectTimer = setTimeout(function(){
+      self.reconnectTimer = null;
+      self.start();
+    }, delay);
+  };
+  MqttLink.prototype.drain = function(connectTimeout){
+    for (;;){
+      var buf = this.buffer;
+      if (buf.length < 2) return;
+      var mult = 1, len = 0, pos = 1, digit;
+      do {
+        if (pos >= buf.length) return;
+        digit = buf[pos++];
+        len += (digit & 127) * mult;
+        mult *= 128;
+        if (mult > 128 * 128 * 128) { this.buffer = new Uint8Array(0); return; }
+      } while (digit & 128);
+      if (buf.length < pos + len) return;
+      var type = buf[0] >> 4;
+      var body = buf.slice(pos, pos + len);
+      this.buffer = buf.slice(pos + len);
+      this.handlePacket(type, body, connectTimeout);
+    }
+  };
+  MqttLink.prototype.handlePacket = function(type, body, connectTimeout){
+    if (type === 2){ /* CONNACK */
+      if (body.length >= 2 && body[1] === 0){
+        clearTimeout(connectTimeout);
+        this.connected = true;
+        this.backoff = 1000;
+        var sub = concatBytes([
+          new Uint8Array([0, 1]), mqttString(this.topic), new Uint8Array([0])
+        ]);
+        try { this.ws.send(mqttPacket(0x82, sub)); } catch(e){}
+        var self = this;
+        clearInterval(this.pingTimer);
+        this.pingTimer = setInterval(function(){
+          try { self.ws.send(new Uint8Array([0xC0, 0])); } catch(e){}
+        }, 20000);
+        this.onState(true);
+      } else {
+        try { this.ws.close(); } catch(e){}
+      }
+    } else if (type === 3){ /* PUBLISH */
+      if (body.length < 2) return;
+      var topicLen = (body[0] << 8) | body[1];
+      var payload = body.slice(2 + topicLen);
+      try { this.onMessage(JSON.parse(new TextDecoder().decode(payload))); } catch(e){}
+    }
+    /* SUBACK / PINGRESP need no action. */
+  };
+  MqttLink.prototype.publish = function(obj){
+    if (!this.connected || !this.ws) return false;
+    try {
+      var body = concatBytes([mqttString(this.topic),
+                              new TextEncoder().encode(JSON.stringify(obj))]);
+      this.ws.send(mqttPacket(0x30, body));
+      return true;
+    } catch(e){ return false; }
+  };
+  MqttLink.prototype.close = function(){
+    this.closed = true;
+    clearTimeout(this.reconnectTimer); this.reconnectTimer = null;
+    clearInterval(this.pingTimer); this.pingTimer = null;
+    try { if (this.ws) this.ws.close(); } catch(e){}
+    this.ws = null; this.connected = false;
+  };
+
+  /* ---- signaling session: all brokers at once, dedupe by message id ---- */
+  function startSignaling(gen, topic, onSignal){
+    var session = {
+      links: [], seen: {}, msgCounter: 0, anyConnected: false, closed: false,
+      publish: function(obj){
+        obj.mid = state.myId + "-" + (++session.msgCounter);
+        obj.from = state.myId;
+        var sent = 0;
+        session.links.forEach(function(l){ if (l.publish(obj)) sent++; });
+        return sent;
+      },
+      close: function(){
+        session.closed = true;
+        session.links.forEach(function(l){ l.close(); });
+        session.links = [];
+      }
+    };
+    SIGNAL_BROKERS.forEach(function(url){
+      var link = new MqttLink(url, topic, function(msg){
+        if (gen !== state.sessionGen || !msg || msg.from === state.myId) return;
+        if (msg.mid){
+          if (session.seen[msg.mid]) return;
+          session.seen[msg.mid] = 1;
+        }
+        onSignal(msg);
+      }, function(up){
+        var any = session.links.some(function(l){ return l.connected; });
+        if (any && !session.anyConnected){
+          session.anyConnected = true;
+          if (gen === state.sessionGen && state.onSignalReady) state.onSignalReady();
+        } else if (!any){
+          session.anyConnected = false;
+          if (gen === state.sessionGen && state.connected){
+            setStatus("wait", "Network hila hai, dobara judne ki koshish ho rahi hai…");
+          }
+        }
+      });
+      session.links.push(link);
+      link.start();
+    });
+    return session;
+  }
+
+  /* ---- WebRTC peer (data channel for sync/chat + audio track for voice) ---- */
+  function newPeerConnection(gen){
+    var pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 });
+    pc.onicecandidate = function(ev){
+      if (gen !== state.sessionGen || !ev.candidate || !state.signaling) return;
+      state.signaling.publish({
+        kind: "ice", to: state.remoteId,
+        candidate: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate
+      });
+    };
+    pc.ontrack = function(ev){
+      if (gen !== state.sessionGen) return;
+      var stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+      els.remoteAudio.srcObject = stream;
+      els.remoteAudio.volume = els.friendVol.value / 100;
+      var p = els.remoteAudio.play();
+      if (p && p.catch) p.catch(function(){ els.hearBtn.classList.remove("hidden"); });
+      ev.track.onunmute = function(){
+        if (gen === state.sessionGen && state.connected){
+          setStatus("on", "Dost jud gaya hai. Video aur awaz dono saath chal rahe hain.");
+        }
+      };
+    };
+    pc.onconnectionstatechange = function(){
+      if (gen !== state.sessionGen || state.pc !== pc) return;
+      if (pc.connectionState === "connected"){
+        state.iceRestarts = 0;
+        clearTimeout(state.iceTimer); state.iceTimer = null;
+        if (state.connected){
+          setStatus("on", "Dost jud gaya hai. Video aur awaz dono saath chal rahe hain.");
+        }
+      } else if (pc.connectionState === "disconnected"){
+        if (state.connected) setStatus("wait", "Connection hila hai, dobara judne ki koshish ho rahi hai…");
+        clearTimeout(state.iceTimer);
+        state.iceTimer = setTimeout(function(){
+          if (gen === state.sessionGen && state.pc === pc &&
+              pc.connectionState !== "connected") restartIce(gen);
+        }, 6000);
+      } else if (pc.connectionState === "failed"){
+        restartIce(gen);
+      }
+    };
+    return pc;
+  }
+  function restartIce(gen){
+    if (gen !== state.sessionGen || !state.pc) return;
+    if (state.iceRestarts >= 2){
+      state.audioWarned = true;
+      setStatus("err", "Dost se direct connection nahi ban saka — aksar sakht NAT ya mobile data par hota hai. Dono Wi-Fi par aa kar room dobara banao.");
+      toast("Direct connection nahi ban saka. Dono Wi-Fi par try karo, phir room dobara banao.");
+      return;
+    }
+    state.iceRestarts++;
+    setStatus("wait", "Connection dobara ban raha hai…");
+    if (state.role === "host"){
+      makeOffer(gen, true);
+    } else if (state.signaling){
+      state.signaling.publish({ kind: "restart-request", to: state.remoteId });
+    }
+  }
+  function attachLocalAudio(pc){
+    var stream = state.localStream || silentStream();
+    if (!state.localStream) state.localStream = stream;
+    var track = stream.getAudioTracks()[0];
+    if (track) pc.addTrack(track, stream);
+  }
+  function wireDataChannel(gen, dc){
+    state.dc = dc;
+    dc.onopen = function(){
+      if (gen !== state.sessionGen || state.dc !== dc) return;
       clearTimeout(state.connectTimer); state.connectTimer = null;
+      clearInterval(state.joinTimer); state.joinTimer = null;
       state.lastSeqSeen = 0;
       setConnectedUI(true);
       setStatus("on", state.role === "host"
@@ -963,99 +1225,141 @@
         : "Room mein jud gaye ho. Video aur awaz dono saath chal rahe hain.");
       send({ type:"hello", name:myName(), videoId:state.videoId,
              time:safeTime(), playing:state.playing });
-      /* Host is the clock: a slow heartbeat quietly fixes drift over a long episode. */
       clearInterval(state.heartbeatTimer);
       state.heartbeatTimer = setInterval(function(){
         if (state.role === "host" && state.connected && state.videoId && !state.ended){
           sendState(true);
         }
       }, 8000);
-    });
-    conn.on("data", function(msg){
-      if (state.conn === conn) handleMessage(msg);
-    });
-    conn.on("close", function(){
-      if (state.conn !== conn) return;
-      state.conn = null;
+    };
+    dc.onmessage = function(ev){
+      if (gen !== state.sessionGen || state.dc !== dc) return;
+      try { handleMessage(JSON.parse(ev.data)); } catch(e){}
+    };
+    dc.onclose = function(){
+      if (gen !== state.sessionGen || state.dc !== dc) return;
+      state.dc = null;
       clearInterval(state.heartbeatTimer); state.heartbeatTimer = null;
+      var wasConnected = state.connected;
       setConnectedUI(false);
-      setStatus("err", state.role === "host"
-        ? "Dost ka connection band ho gaya. Woh dobara join kar sakta hai, code wohi rahega."
-        : "Connection band ho gaya. Room chhor kar dobara join karo.");
-      addChat("sys", "Dost ka connection band ho gaya.");
-    });
-    conn.on("error", function(){
-      if (state.conn !== conn) return;
-      setStatus("err", "Connection mein masla aa gaya. Page refresh karke dobara try karo.");
-    });
-  }
-  function wireCall(call){
-    if (state.call && state.call !== call){
-      var staleCall = state.call;
-      state.call = call;
-      try { staleCall.close(); } catch(e){}
-    } else {
-      state.call = call;
-    }
-    state.audioWarned = false;
-    call.on("stream", function(remote){
-      if (state.call !== call) return;
-      els.remoteAudio.srcObject = remote;
-      els.remoteAudio.volume = els.friendVol.value / 100;
-      var p = els.remoteAudio.play();
-      if (p && p.catch) p.catch(function(){ els.hearBtn.classList.remove("hidden"); });
-    });
-    call.on("close", function(){
-      if (state.call === call) state.call = null;
-    });
-    call.on("error", function(){});
-    /* If the audio path itself fails (strict NAT etc.), say so instead of silent chat-only. */
-    setTimeout(function(){
-      try {
-        var pc = call.peerConnection;
-        if (!pc || state.call !== call) return;
-        pc.addEventListener("iceconnectionstatechange", function(){
-          if (state.call !== call || state.audioWarned) return;
-          if (pc.iceConnectionState === "failed"){
-            state.audioWarned = true;
-            toast("Awaz ka connection nahi ban saka. Video aur chat chalegi — awaz ke liye room chhor kar dobara join karo.");
-          }
-        });
-      } catch(e){}
-    }, 0);
-  }
-  function peerError(err){
-    var type = err && err.type;
-    if (type === "peer-unavailable"){
-      teardown(false);
-      setStatus("err", "Ye code wala room nahi mila. Code check karo, aur dost se kaho woh room bana kar page khula rakhe.");
-    } else if (type === "unavailable-id"){
-      /* Host code collision: destroy the dead peer and retry with a fresh code. */
-      if (state.role === "host" && state.codeRetries < 3){
-        state.codeRetries++;
-        var dead = state.peer; state.peer = null;
-        try { if (dead) dead.destroy(); } catch(e){}
-        createRoom();
-      } else {
-        teardown(false);
-        setStatus("err", "Room nahi ban saka. Dobara try karo.");
+      if (wasConnected){
+        setStatus("err", state.role === "host"
+          ? "Dost ka connection band ho gaya. Woh dobara join kar sakta hai, code wohi rahega."
+          : "Connection band ho gaya. Room chhor kar dobara join karo.");
+        addChat("sys", "Dost ka connection band ho gaya.");
       }
-    } else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed"){
-      if (state.connected){
-        /* Existing WebRTC link can survive a signaling hiccup; peer reconnects itself. */
-        setStatus("wait", "Network hila hai, connection dobara ban raha hai…");
-        try { if (state.peer) state.peer.reconnect(); } catch(e){}
-      } else {
-        teardown(false);
-        setStatus("err", "Network ka masla hai. Internet check karke dobara try karo.");
+      /* Host keeps listening on signaling so the friend can rejoin the
+         same code; guest keeps the room until they leave or retry. */
+      if (state.role === "host") closePeerOnly();
+    };
+  }
+  function closePeerOnly(){
+    try { if (state.dc) state.dc.close(); } catch(e){}
+    try { if (state.pc) state.pc.close(); } catch(e){}
+    state.dc = null; state.pc = null; state.remoteId = null;
+    state.iceRestarts = 0;
+    clearTimeout(state.iceTimer); state.iceTimer = null;
+  }
+  function makeOffer(gen, iceRestart){
+    var pc = state.pc;
+    if (!pc) return;
+    pc.createOffer(iceRestart ? { iceRestart: true } : undefined).then(function(offer){
+      if (gen !== state.sessionGen || state.pc !== pc) return null;
+      return pc.setLocalDescription(offer);
+    }).then(function(){
+      if (gen !== state.sessionGen || state.pc !== pc || !pc.localDescription) return;
+      state.signaling.publish({
+        kind: "offer", to: state.remoteId,
+        sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+      });
+    }).catch(function(){});
+  }
+  function hostAcceptGuest(gen, guestId){
+    /* A (re)joining guest replaces any previous peer connection. */
+    closePeerOnly();
+    state.remoteId = guestId;
+    var pc = newPeerConnection(gen);
+    state.pc = pc;
+    attachLocalAudio(pc);
+    wireDataChannel(gen, pc.createDataChannel("sync", { ordered: true }));
+    makeOffer(gen, false);
+  }
+  function handleSignal(gen, msg){
+    if (gen !== state.sessionGen || !msg || !msg.kind) return;
+    if (msg.to && msg.to !== state.myId) return;
+    if (state.role === "host"){
+      if (msg.kind === "join"){
+        if (msg.from !== state.remoteId || !state.pc) hostAcceptGuest(gen, msg.from);
+        else makeOffer(gen, false); /* guest still waiting: resend offer */
+      } else if (msg.kind === "answer" && state.pc && msg.from === state.remoteId){
+        if (!state.pc.currentRemoteDescription){
+          state.pc.setRemoteDescription(msg.sdp).catch(function(){});
+        }
+      } else if (msg.kind === "ice" && state.pc && msg.from === state.remoteId){
+        state.pc.addIceCandidate(msg.candidate).catch(function(){});
+      } else if (msg.kind === "restart-request" && state.pc && msg.from === state.remoteId){
+        restartIce(gen);
       }
-    } else if (type === "browser-incompatible"){
-      teardown(false);
-      setStatus("err", "Ye browser audio call support nahi karta. Chrome ya Edge mein kholo.");
-    } else if (!state.connected) {
-      teardown(false);
-      setStatus("err", "Connection nahi ban saka. Dobara try karo.");
+    } else if (state.role === "guest"){
+      if (msg.kind === "offer"){
+        if (state.remoteId && msg.from !== state.remoteId) return;
+        var isRestart = !!(state.pc && state.pc.currentRemoteDescription);
+        if (!state.pc || msg.from !== state.remoteId){
+          closePeerOnly();
+          state.remoteId = msg.from;
+          var pc = newPeerConnection(gen);
+          state.pc = pc;
+          attachLocalAudio(pc);
+          pc.ondatachannel = function(ev){ wireDataChannel(gen, ev.channel); };
+        }
+        var guestPc = state.pc;
+        guestPc.setRemoteDescription(msg.sdp).then(function(){
+          if (gen !== state.sessionGen || state.pc !== guestPc) return null;
+          return guestPc.createAnswer();
+        }).then(function(answer){
+          if (!answer || gen !== state.sessionGen || state.pc !== guestPc) return null;
+          return guestPc.setLocalDescription(answer);
+        }).then(function(){
+          if (gen !== state.sessionGen || state.pc !== guestPc || !guestPc.localDescription) return;
+          clearInterval(state.joinTimer); state.joinTimer = null;
+          state.signaling.publish({
+            kind: "answer", to: state.remoteId,
+            sdp: { type: guestPc.localDescription.type, sdp: guestPc.localDescription.sdp }
+          });
+          if (!isRestart) setStatus("wait", "Dost mil gaya hai, connection ban raha hai…");
+        }).catch(function(){});
+      } else if (msg.kind === "ice" && state.pc && msg.from === state.remoteId){
+        state.pc.addIceCandidate(msg.candidate).catch(function(){});
+      }
     }
+  }
+
+  function setConnectedUI(connected){
+    state.connected = connected;
+    els.syncBtn.disabled = !connected;
+    els.chatInput.disabled = !connected;
+    els.chatSend.disabled = !connected;
+    els.leaveBtn.classList.toggle("hidden", !(connected || state.inRoom));
+    els.createBtn.disabled = !!state.inRoom;
+    els.joinBtn.disabled = !!state.inRoom;
+    updateSyncNote(); refreshMicUI();
+  }
+  function signalWatchdog(gen, failText, ms){
+    clearTimeout(state.connectTimer);
+    state.connectTimer = setTimeout(function(){
+      if (gen !== state.sessionGen || state.connected) return;
+      var noSignal = !(state.signaling && state.signaling.anyConnected);
+      teardown(false);
+      setStatus("err", noSignal
+        ? "Room server se rabta nahi ho saka — signaling server tak pohanch nahi hui. Internet ya VPN check karke dobara try karo."
+        : failText);
+    }, ms || 30000);
+  }
+  function beginSession(gen, topic){
+    state.inRoom = true;
+    state.myId = (state.role === "host" ? "h-" : "g-") +
+                 Math.random().toString(36).slice(2, 12);
+    state.signaling = startSignaling(gen, topic, function(msg){ handleSignal(gen, msg); });
   }
 
   function createRoom(){
@@ -1065,39 +1369,24 @@
     setStatus("wait", "Room ban raha hai…");
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
     els.leaveBtn.classList.remove("hidden");
-    ensurePeerLib(function(ok){
+    ensureMic(gen).then(function(){
       if (gen !== state.sessionGen) return;
-      if (!ok) { peerLibFailed(); return; }
-      ensureMic(gen).then(function(stream){
-        if (gen !== state.sessionGen) return;
-        var peer = new Peer(PEER_PREFIX + state.code.toLowerCase(), { debug:0 });
-        state.peer = peer;
-        clearTimeout(state.connectTimer);
-        state.connectTimer = setTimeout(function(){
-          if (gen !== state.sessionGen || state.connected) return;
-          teardown(false);
-          setStatus("err", "Room nahi ban saka — connection atak gaya. Internet check karke dobara try karo.");
-        }, 20000);
-        peer.on("open", function(){
-          if (gen !== state.sessionGen) return;
-          clearTimeout(state.connectTimer); state.connectTimer = null;
-          state.codeRetries = 0;
-          els.roomCode.textContent = state.code;
-          els.codeBox.classList.add("show");
-          els.leaveBtn.classList.remove("hidden");
-          setStatus("wait", "Room tayyar hai. Code dost ko bhejo, us ke join karne ka intezar hai…");
-          toast("Room ban gaya. Code: " + state.code);
-        });
-        peer.on("connection", function(conn){ wireConn(conn); });
-        peer.on("call", function(call){
-          /* Answer with the current stream, not the one captured at room creation
-             (mic may have been granted only after the room was made). */
-          call.answer(state.localStream || stream);
-          wireCall(call);
-        });
-        peer.on("disconnected", function(){ if (state.peer === peer) { try { peer.reconnect(); } catch(e){} } });
-        peer.on("error", function(err){ if (state.peer === peer) peerError(err); });
-      });
+      return roomTopic(state.code);
+    }).then(function(topic){
+      if (gen !== state.sessionGen || !topic) return;
+      beginSession(gen, topic);
+      signalWatchdog(gen,
+        "Room server se rabta nahi ho saka — signaling server tak pohanch nahi hui. Internet ya VPN check karke dobara try karo.", 15000);
+      state.onSignalReady = function(){
+        if (gen !== state.sessionGen || state.connected) return;
+        clearTimeout(state.connectTimer); state.connectTimer = null;
+        els.roomCode.textContent = state.code;
+        els.codeBox.classList.add("show");
+        els.leaveBtn.classList.remove("hidden");
+        setStatus("wait", "Room tayyar hai. Code dost ko bhejo, us ke join karne ka intezar hai…");
+        toast("Room ban gaya. Code: " + state.code);
+      };
+      if (state.signaling.anyConnected) state.onSignalReady();
     });
   }
 
@@ -1114,41 +1403,42 @@
     setStatus("wait", "Room mein jud rahe ho…");
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
     els.leaveBtn.classList.remove("hidden");
-    ensurePeerLib(function(ok){
+    ensureMic(gen).then(function(){
       if (gen !== state.sessionGen) return;
-      if (!ok) { peerLibFailed(); return; }
-      ensureMic(gen).then(function(stream){
-        if (gen !== state.sessionGen) return;
-        var peer = new Peer({ debug:0 });
-        state.peer = peer;
-        clearTimeout(state.connectTimer);
-        state.connectTimer = setTimeout(function(){
-          if (gen !== state.sessionGen || state.connected) return;
-          teardown(false);
-          setStatus("err", "Dost se connection nahi ban saka. Code check karo, dost se kaho page khula rakhe, phir dobara try karo.");
-        }, 25000);
-        peer.on("open", function(){
-          if (gen !== state.sessionGen) return;
-          var hostId = PEER_PREFIX + code.toLowerCase();
-          wireConn(peer.connect(hostId, { reliable:true }));
-          wireCall(peer.call(hostId, state.localStream || stream));
-        });
-        peer.on("disconnected", function(){ if (state.peer === peer) { try { peer.reconnect(); } catch(e){} } });
-        peer.on("error", function(err){ if (state.peer === peer) peerError(err); });
-      });
+      return roomTopic(code);
+    }).then(function(topic){
+      if (gen !== state.sessionGen || !topic) return;
+      beginSession(gen, topic);
+      signalWatchdog(gen,
+        "Dost se connection nahi ban saka. Code check karo, dost se kaho woh room bana kar page khula rakhe, phir dobara try karo.");
+      state.onSignalReady = function(){
+        if (gen !== state.sessionGen || state.connected) return;
+        setStatus("wait", "Room dhoond rahe hain…");
+        var announce = function(){
+          if (gen !== state.sessionGen || state.connected || !state.signaling) return;
+          state.signaling.publish({ kind: "join" });
+        };
+        announce();
+        clearInterval(state.joinTimer);
+        state.joinTimer = setInterval(announce, 2500);
+      };
+      if (state.signaling.anyConnected) state.onSignalReady();
     });
   }
+
 
   function teardown(announce){
     state.sessionGen++;
     clearTimeout(state.connectTimer); state.connectTimer = null;
     clearInterval(state.heartbeatTimer); state.heartbeatTimer = null;
-    try { if (state.conn) state.conn.close(); } catch(e){}
-    try { if (state.call) state.call.close(); } catch(e){}
-    try { if (state.peer) state.peer.destroy(); } catch(e){}
-    state.conn = null; state.call = null; state.peer = null;
+    clearInterval(state.joinTimer); state.joinTimer = null;
+    clearTimeout(state.iceTimer); state.iceTimer = null;
+    closePeerOnly();
+    try { if (state.signaling) state.signaling.close(); } catch(e){}
+    state.signaling = null; state.inRoom = false;
+    state.myId = null; state.onSignalReady = null;
     state.role = null; state.code = null; state.friendName = null;
-    state.lastSeqSeen = 0; state.codeRetries = 0; state.audioWarned = false;
+    state.lastSeqSeen = 0; state.audioWarned = false;
     /* Leaving the room must actually switch the mic off. */
     if (state.localStream){
       state.localStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} });
