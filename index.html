@@ -163,9 +163,10 @@
   .tip{margin:12px 0 0;font-size:13.5px;color:var(--muted);line-height:1.55}
   .tip strong{color:var(--ink)}
 
+  .chat-card{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow)}
   .chat-log{
-    display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;
-    padding:4px 2px;margin-bottom:10px;
+    display:flex;flex-direction:column;gap:8px;height:180px;overflow-y:auto;
+    padding:4px 2px;margin-bottom:10px;overscroll-behavior:contain;
   }
   .chat-empty{color:var(--muted);font-size:14px;margin:0}
   .msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
@@ -201,6 +202,7 @@
   }
   @media (max-width:480px){
     .wrap{padding:14px 12px 36px}
+    .chat-log{height:140px}
     .code-box .code{font-size:34px}
     .stage-bar{gap:6px;padding:10px}
     .ctl-btn{padding:0 10px}
@@ -256,6 +258,18 @@
 
     <!-- Controls -->
     <div class="panel">
+      <section class="card chat-card" aria-labelledby="h-chat">
+        <h2 id="h-chat">Quick chat</h2>
+        <p class="hint">If the mic is not working, type here instead.</p>
+        <div class="chat-log" id="chatLog">
+          <p class="chat-empty" id="chatEmpty">Messages will appear here once your friend joins.</p>
+        </div>
+        <div class="row">
+          <input type="text" id="chatInput" placeholder="Write a message" maxlength="500" disabled aria-label="Chat message">
+          <button class="btn primary" id="chatSend" type="button" disabled>Send</button>
+        </div>
+      </section>
+
       <section class="card" aria-labelledby="h-video">
         <h2 id="h-video"><span class="step-num">1</span> Choose a video</h2>
         <p class="hint">Paste a link to an anime episode or any YouTube video. When your friend joins, the video loads for them automatically.</p>
@@ -322,17 +336,6 @@
         <p class="tip"><strong>Put headphones on.</strong> Otherwise the video sound will go into your mic and your friend will hear an echo.</p>
       </section>
 
-      <section class="card" aria-labelledby="h-chat">
-        <h2 id="h-chat">Quick chat</h2>
-        <p class="hint">If the mic is not working, type here instead.</p>
-        <div class="chat-log" id="chatLog">
-          <p class="chat-empty" id="chatEmpty">Messages will appear here once your friend joins.</p>
-        </div>
-        <div class="row">
-          <input type="text" id="chatInput" placeholder="Write a message" maxlength="500" disabled aria-label="Chat message">
-          <button class="btn primary" id="chatSend" type="button" disabled>Send</button>
-        </div>
-      </section>
     </div>
   </div>
 
