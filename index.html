@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ur">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -218,9 +218,9 @@
 <body>
 <main class="wrap">
   <header class="intro">
-    <h1>Dost ke saath anime, <span class="red">ek hi time par.</span></h1>
-    <p>Ek room banao, code apne dost ko bhej do. Phir dono <strong>ek hi YouTube video</strong> dekho ge —
-    play, pause aur seek dono taraf saath saath chalega, aur <strong>audio par baat</strong> bhi hoti rahegi. Face camera nahi hai, sirf awaz.</p>
+    <h1>Watch anime with a friend, <span class="red">at the same time.</span></h1>
+    <p>Create a room and send the code to your friend. Then you both watch <strong>the same YouTube video</strong> —
+    play, pause, and seek stay in sync on both sides, and you can <strong>talk by voice</strong> the whole time. No face camera, just voice.</p>
   </header>
 
   <div class="layout">
@@ -232,12 +232,12 @@
           <div class="reel" aria-hidden="true">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
           </div>
-          <h2>Abhi koi video nahi lagi</h2>
-          <p>Pehle step mein YouTube ka link lagao. Video yahan chalegi, aur dost ke join karte hi us ke paas bhi wohi video wohi jagah se chalegi.</p>
+          <h2>No video loaded yet</h2>
+          <p>Paste a YouTube link in step 1. The video will play here, and when your friend joins, the same video will play for them at the same spot.</p>
         </div>
         <button class="tap-play hidden" id="tapPlay" type="button">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
-          <span>Video chalane ke liye yahan tap karo</span>
+          <span>Tap here to play the video</span>
         </button>
       </div>
       <div class="stage-bar">
@@ -245,120 +245,120 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="playIcon" d="M8 5.5v13l11-6.5z"/></svg>
           <span id="playLabel">Play</span>
         </button>
-        <button class="ctl-btn" id="backBtn" type="button" disabled aria-label="10 second peeche">−10s</button>
-        <button class="ctl-btn" id="fwdBtn" type="button" disabled aria-label="10 second aage">+10s</button>
+        <button class="ctl-btn" id="backBtn" type="button" disabled aria-label="Back 10 seconds">−10s</button>
+        <button class="ctl-btn" id="fwdBtn" type="button" disabled aria-label="Forward 10 seconds">+10s</button>
         <span class="time-read" id="timeRead">0:00 / 0:00</span>
         <span class="spacer"></span>
-        <span class="sync-note" id="syncNote">Akele dekh rahe ho</span>
-        <button class="ctl-btn" id="syncBtn" type="button" disabled>Sync karo</button>
+        <span class="sync-note" id="syncNote">Watching alone</span>
+        <button class="ctl-btn" id="syncBtn" type="button" disabled>Sync now</button>
       </div>
     </section>
 
     <!-- Controls -->
     <div class="panel">
       <section class="card" aria-labelledby="h-video">
-        <h2 id="h-video"><span class="step-num">1</span> Video chuno</h2>
-        <p class="hint">Anime episode ya koi bhi YouTube video ka link yahan lagao. Dost join karega to video us ke paas khud lag jayegi.</p>
+        <h2 id="h-video"><span class="step-num">1</span> Choose a video</h2>
+        <p class="hint">Paste a link to an anime episode or any YouTube video. When your friend joins, the video loads for them automatically.</p>
         <div class="row">
-          <input type="url" id="videoUrl" placeholder="YouTube link yahan paste karo" autocomplete="off" spellcheck="false" aria-label="YouTube video ka link">
-          <button class="btn primary" id="loadBtn" type="button">Lagao</button>
+          <input type="url" id="videoUrl" placeholder="Paste a YouTube link here" autocomplete="off" spellcheck="false" aria-label="YouTube video link">
+          <button class="btn primary" id="loadBtn" type="button">Load</button>
         </div>
       </section>
 
       <section class="card" aria-labelledby="h-room">
-        <h2 id="h-room"><span class="step-num">2</span> Room banao ya join karo</h2>
-        <p class="hint">Ek dost room banayega, doosra code laga kar join karega. Bas itna hi.</p>
+        <h2 id="h-room"><span class="step-num">2</span> Create or join a room</h2>
+        <p class="hint">One of you creates the room, the other joins with the code. That is all.</p>
         <div class="stack">
           <div>
-            <label class="field-label" for="myName">Tumhara naam (dost ko dikhega)</label>
-            <input type="text" id="myName" placeholder="Masalan: Taha" maxlength="24" autocomplete="name">
+            <label class="field-label" for="myName">Your name (your friend will see it)</label>
+            <input type="text" id="myName" placeholder="For example: Taha" maxlength="24" autocomplete="name">
           </div>
           <button class="btn primary block" id="createBtn" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-            Room banao
+            Create room
           </button>
           <div class="code-box" id="codeBox">
-            <div class="code-label">YE CODE DOST KO BHEJO</div>
+            <div class="code-label">SEND THIS CODE TO YOUR FRIEND</div>
             <div class="code" id="roomCode">------</div>
-            <p>Dost is page ko khol kar ye code lagayega, phir tum dono jud jao ge. Page khula rakho.</p>
+            <p>Your friend opens this page and enters this code, and you will be connected. Keep this page open.</p>
             <div class="code-actions">
-              <button class="btn" id="copyCodeBtn" type="button">Code copy karo</button>
-              <button class="btn" id="copyInviteBtn" type="button">Invite message copy karo</button>
+              <button class="btn" id="copyCodeBtn" type="button">Copy code</button>
+              <button class="btn" id="copyInviteBtn" type="button">Copy invite message</button>
             </div>
           </div>
-          <div class="or">ya dost ke room mein jao</div>
+          <div class="or">or join your friend's room</div>
           <div class="row">
             <input type="text" id="joinCode" placeholder="Room code" maxlength="10" autocomplete="off" spellcheck="false"
                    style="text-transform:uppercase;letter-spacing:.12em;font-weight:700" aria-label="Room code">
-            <button class="btn" id="joinBtn" type="button">Join karo</button>
+            <button class="btn" id="joinBtn" type="button">Join</button>
           </div>
           <div class="status" role="status" aria-live="polite">
             <span class="dot" id="statusDot"></span>
-            <span id="statusText">Abhi kisi room mein nahi ho.</span>
+            <span id="statusText">You are not in a room yet.</span>
           </div>
-          <button class="btn block hidden" id="leaveBtn" type="button">Room chhor do</button>
+          <button class="btn block hidden" id="leaveBtn" type="button">Leave room</button>
         </div>
       </section>
 
       <section class="card" aria-labelledby="h-audio">
-        <h2 id="h-audio"><span class="step-num">3</span> Audio par baat karo</h2>
-        <p class="hint">Room banane ya join karne par browser mic ki ijazat mangega — Allow karna. Camera kabhi nahi khulega.</p>
+        <h2 id="h-audio"><span class="step-num">3</span> Talk by voice</h2>
+        <p class="hint">When you create or join a room, your browser will ask for microphone permission — tap Allow. The camera never opens.</p>
         <div class="audio-row">
-          <button class="mic-btn muted" id="micBtn" type="button" aria-label="Mic on ya off karo" aria-pressed="false">
+          <button class="mic-btn muted" id="micBtn" type="button" aria-label="Turn mic on or off" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           </button>
           <div class="audio-meta">
-            <div class="who" id="micWho">Mic abhi band hai</div>
-            <div class="sub" id="micSub">Room mein jate hi mic on ho jayega.</div>
+            <div class="who" id="micWho">Your mic is off</div>
+            <div class="sub" id="micSub">It will turn on when you enter a room.</div>
             <div class="level" id="micLevel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
         </div>
         <div class="vol-row">
-          <span>Dost ki awaz</span>
-          <input type="range" id="friendVol" min="0" max="100" value="100" aria-label="Dost ki awaz ka volume">
+          <span>Friend's voice</span>
+          <input type="range" id="friendVol" min="0" max="100" value="100" aria-label="Friend's voice volume">
           <span id="friendVolVal">100%</span>
         </div>
-        <button class="btn block hidden" id="hearBtn" type="button" style="margin-top:12px">Dost ki awaz sunne ke liye yahan tap karo</button>
-        <p class="tip"><strong>Headphones laga lo.</strong> Warna video ki awaz mic mein ja kar dost ko echo sunayegi.</p>
+        <button class="btn block hidden" id="hearBtn" type="button" style="margin-top:12px">Tap here to hear your friend</button>
+        <p class="tip"><strong>Put headphones on.</strong> Otherwise the video sound will go into your mic and your friend will hear an echo.</p>
       </section>
 
       <section class="card" aria-labelledby="h-chat">
-        <h2 id="h-chat">Chhoti si chat</h2>
-        <p class="hint">Mic na chale to yahan likh kar bhej do.</p>
+        <h2 id="h-chat">Quick chat</h2>
+        <p class="hint">If the mic is not working, type here instead.</p>
         <div class="chat-log" id="chatLog">
-          <p class="chat-empty" id="chatEmpty">Dost ke judne ke baad yahan messages aayenge.</p>
+          <p class="chat-empty" id="chatEmpty">Messages will appear here once your friend joins.</p>
         </div>
         <div class="row">
-          <input type="text" id="chatInput" placeholder="Message likho" maxlength="500" disabled aria-label="Chat message">
-          <button class="btn primary" id="chatSend" type="button" disabled>Bhejo</button>
+          <input type="text" id="chatInput" placeholder="Write a message" maxlength="500" disabled aria-label="Chat message">
+          <button class="btn primary" id="chatSend" type="button" disabled>Send</button>
         </div>
       </section>
     </div>
   </div>
 
   <section class="how" aria-labelledby="h-how">
-    <h2 id="h-how">Tareeqa, teen steps mein</h2>
+    <h2 id="h-how">How it works, in three steps</h2>
     <div class="how-grid">
       <div class="how-card">
         <div class="n">1</div>
-        <h3>Video lagao, room banao</h3>
-        <p>YouTube ka link lagao aur "Room banao" dabao. Ek 6-harf ka code milega. Mic ki ijazat Allow kar do.</p>
+        <h3>Load a video, create a room</h3>
+        <p>Paste a YouTube link and press "Create room". You will get a 6-character code. Allow microphone access when asked.</p>
       </div>
       <div class="how-card">
         <div class="n">2</div>
-        <h3>Code dost ko bhejo</h3>
-        <p>Invite message copy karke WhatsApp ya jahan baat hoti hai wahan bhej do. Dost yehi page khol kar code lagayega — chahe woh kisi bhi mulk mein ho.</p>
+        <h3>Send the code to your friend</h3>
+        <p>Copy the invite message and send it on WhatsApp or wherever you chat. Your friend opens this same page and enters the code — from any country.</p>
       </div>
       <div class="how-card">
         <div class="n">3</div>
-        <h3>Saath dekho, saath bolo</h3>
-        <p>Video dono ke paas ek hi jagah chalegi. Koi bhi play, pause ya aage-peeche kare, doosre ke paas bhi wohi hoga. Awaz saath saath chalti rahegi.</p>
+        <h3>Watch together, talk together</h3>
+        <p>The video plays at the same spot for both of you. If either of you plays, pauses, or skips, the same happens on the other side. Your voices stay connected the whole time.</p>
       </div>
     </div>
     <p class="notes">
-      <strong>Do baatein zehen mein rakho:</strong> kuch videos ke malik embedding band kar dete hain, woh yahan nahi chalti — aisi video par YouTube khud bata dega, phir koi doosri video lagani hogi.
-      Aur agar koi anime ek mulk mein available hai aur doosre mein nahi, to jis ke mulk mein band hai us ke paas woh nahi chalegi; dono ke paas chalne wali video chuno.
-      Agar kabhi video idhar-udhar ho jaye to "Sync karo" daba do, dono phir ek jagah aa jao ge.
+      <strong>Two things to keep in mind:</strong> some video owners disable embedding, and those videos will not play here — YouTube will say so, and you will need to load a different video.
+      And if an anime is available in one country but not the other, it will not play for the person where it is blocked; choose a video that works for both of you.
+      If the video ever drifts out of sync, press "Sync now" and you will both be back at the same spot.
     </p>
   </section>
 </main>
@@ -414,7 +414,7 @@
     els.statusDot.className = "dot" + (kind ? " " + kind : "");
     els.statusText.textContent = text;
   }
-  function myName(){ return (els.myName.value || "").trim() || "Dost"; }
+  function myName(){ return (els.myName.value || "").trim() || "Friend"; }
   function fmt(sec){
     if (!isFinite(sec) || sec < 0) sec = 0;
     sec = Math.floor(sec);
@@ -428,7 +428,7 @@
       ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta); ta.select();
       try { document.execCommand("copy"); toast(doneMsg); }
-      catch(e){ toast("Copy nahi hua — code haath se likh lo: " + text); }
+      catch(e){ toast("Copy failed — write the code down by hand: " + text); }
       document.body.removeChild(ta);
     }
     if (navigator.clipboard && navigator.clipboard.writeText){
@@ -452,7 +452,7 @@
     if (state.pendingVideo){
       state.pendingVideo = null;
       els.emptyStage.classList.remove("hidden");
-      toast("YouTube player load nahi hua. Internet check karke page refresh karo.");
+      toast("The YouTube player did not load. Check your internet and refresh the page.");
     }
   };
   document.head.appendChild(tag);
@@ -516,13 +516,13 @@
         onStateChange: onPlayerState,
         onError: function(e){
           var msgs = {
-            2:"Video ka link theek nahi laga.",
-            5:"Ye video is player mein nahi chal sakti.",
-            100:"Ye video mil nahi rahi — shayad private ya delete ho gayi hai.",
-            101:"Is video ke malik ne embedding band ki hui hai, ye yahan nahi chalegi. Koi doosri video lagao.",
-            150:"Is video ke malik ne embedding band ki hui hai, ye yahan nahi chalegi. Koi doosri video lagao."
+            2:"That video link does not look right.",
+            5:"This video cannot play in this player.",
+            100:"This video could not be found — it may be private or deleted.",
+            101:"The owner of this video has disabled embedding, so it will not play here. Load a different video.",
+            150:"The owner of this video has disabled embedding, so it will not play here. Load a different video."
           };
-          toast(msgs[e.data] || "Video chalane mein masla aa gaya.");
+          toast(msgs[e.data] || "Something went wrong while playing the video.");
           setPlayUI(false);
         }
       }
@@ -531,8 +531,8 @@
 
   function loadVideo(id, start, autoplay, remote){
     if (!state.ytReady){
-      if (state.ytFailed && !remote) toast("YouTube player load nahi hua. Internet check karke page refresh karo.");
-      else if (!remote) toast("YouTube player load ho raha hai, video ek lamhe mein lag jayegi.");
+      if (state.ytFailed && !remote) toast("The YouTube player did not load. Check your internet and refresh the page.");
+      else if (!remote) toast("The YouTube player is loading — your video will appear in a moment.");
       state.pendingVideo = { id:id, start:start, autoplay:autoplay, remote:remote };
       els.emptyStage.classList.add("hidden");
       return;
@@ -586,7 +586,7 @@
       state.ended = true;
       setPlayUI(false);
     } else if (e.data === YTS.BUFFERING){
-      els.syncNote.textContent = "Video buffer ho rahi hai…";
+      els.syncNote.textContent = "Video is buffering…";
       setTimeout(updateSyncNote, 2500);
     }
     state.lastPollTime = safeTime(); state.lastPollAt = now;
@@ -602,8 +602,8 @@
   }
   function updateSyncNote(){
     els.syncNote.textContent = state.connected
-      ? ("Dost ke saath sync hai" + (state.friendName ? " — " + state.friendName : ""))
-      : "Akele dekh rahe ho";
+      ? ("In sync with your friend" + (state.friendName ? " — " + state.friendName : ""))
+      : "Watching alone";
   }
 
   /* Poll: time readout + seek detection */
@@ -625,13 +625,13 @@
 
   els.loadBtn.addEventListener("click", function(){
     var parsed = parseYouTube(els.videoUrl.value);
-    if (!parsed){ toast("Ye YouTube ka sahi link nahi laga. Video ka link copy karke lagao."); els.videoUrl.focus(); return; }
+    if (!parsed){ toast("That does not look like a valid YouTube link. Copy the video link and paste it here."); els.videoUrl.focus(); return; }
     loadVideo(parsed.id, parsed.start, true, false);
     if (state.connected){
       send({ type:"load", videoId:parsed.id, time:parsed.start, playing:true });
-      toast("Video lag gayi, dost ke paas bhi lag gayi hai.");
+      toast("Video loaded — it is loaded for your friend too.");
     } else {
-      toast("Video lag gayi. Ab room banao ya dost ke room mein join karo.");
+      toast("Video loaded. Now create a room or join your friend's room.");
     }
   });
   els.videoUrl.addEventListener("keydown", function(e){ if (e.key === "Enter") els.loadBtn.click(); });
@@ -662,7 +662,7 @@
   els.syncBtn.addEventListener("click", function(){
     if (!state.connected) return;
     send({ type:"state-request" });
-    toast("Dost se sync manga hai…");
+    toast("Asked your friend to sync…");
   });
 
   /* ---------------- sync messaging ---------------- */
@@ -696,9 +696,9 @@
     }
     switch(msg.type){
       case "hello":
-        state.friendName = msg.name || "Dost";
+        state.friendName = msg.name || "Friend";
         updateSyncNote(); refreshMicUI();
-        addChat("sys", state.friendName + " room mein aa gaya hai.");
+        addChat("sys", state.friendName + " joined the room.");
         if (msg.videoId && !state.videoId){
           /* Guest had already loaded a video and host had none: adopt the guest's. */
           var helloStart = (msg.time || 0) + (msg.playing ? 0.4 : 0);
@@ -720,7 +720,7 @@
         if (msg.videoId !== state.videoId){
           applyRemote(function(){ loadVideo(msg.videoId, startAt, !!msg.playing, true); },
                       msg.playing ? "play" : "pause");
-          if (!msg.heartbeat) toast("Dost ne video laga di hai.");
+          if (!msg.heartbeat) toast("Your friend loaded a video.");
         } else if (state.playerReady){
           /* Heartbeats only correct real drift, and never fight local buffering. */
           if (msg.heartbeat && state.playerState === 3) break;
@@ -761,7 +761,7 @@
         }
         break;
       case "chat":
-        addChat("them", msg.text || "", msg.name || state.friendName || "Dost");
+        addChat("them", msg.text || "", msg.name || state.friendName || "Friend");
         break;
     }
   }
@@ -833,7 +833,7 @@
       state.micDenied = true; state.micOn = false;
       if (!state.localStream) state.localStream = silentStream();
       refreshMicUI();
-      toast("Mic ki ijazat nahi mili. Video saath chalegi, lekin tumhari awaz dost tak nahi jayegi.");
+      toast("Microphone permission was not granted. The video will still play together, but your friend will not hear your voice.");
       return state.localStream;
     });
   }
@@ -861,31 +861,31 @@
     els.micBtn.classList.toggle("muted", !on);
     els.micBtn.setAttribute("aria-pressed", on ? "true" : "false");
     if (state.micDenied){
-      els.micWho.textContent = "Mic band hai";
-      els.micSub.textContent = "Ijazat nahi mili. Mic wale button ko dabao aur Allow karo.";
+      els.micWho.textContent = "Mic is off";
+      els.micSub.textContent = "Permission not granted. Tap the mic button and choose Allow.";
     } else if (on){
-      els.micWho.textContent = "Tumhara mic on hai";
+      els.micWho.textContent = "Your mic is on";
       els.micSub.textContent = state.connected
-        ? (state.friendName || "Dost") + " tumhein sun sakta hai. Band karne ke liye mic dabao."
-        : "Dost ke judte hi woh tumhein sun sakega.";
+        ? (state.friendName || "Friend") + " can hear you. Tap the mic to mute."
+        : "Your friend will hear you as soon as they join.";
     } else if (state.localStream){
-      els.micWho.textContent = "Mic mute hai";
-      els.micSub.textContent = "Dost tumhein nahi sun sakta. On karne ke liye mic dabao.";
+      els.micWho.textContent = "Mic is muted";
+      els.micSub.textContent = "Your friend cannot hear you. Tap the mic to unmute.";
     } else {
-      els.micWho.textContent = "Mic abhi band hai";
-      els.micSub.textContent = "Room mein jate hi mic on ho jayega.";
+      els.micWho.textContent = "Your mic is off";
+      els.micSub.textContent = "It will turn on when you enter a room.";
     }
   }
   els.micBtn.addEventListener("click", function(){
     if (levelCtx && levelCtx.state === "suspended") levelCtx.resume();
     if (state.micDenied || !state.localStream){
-      ensureMic().then(function(){ if (!state.micDenied) toast("Mic on ho gaya."); });
+      ensureMic().then(function(){ if (!state.micDenied) toast("Mic turned on."); });
       return;
     }
     state.micOn = !state.micOn;
     state.localStream.getAudioTracks().forEach(function(t){ t.enabled = state.micOn; });
     refreshMicUI();
-    toast(state.micOn ? "Mic on hai." : "Mic mute kar diya.");
+    toast(state.micOn ? "Mic is on." : "Mic muted.");
   });
   els.friendVol.addEventListener("input", function(){
     els.remoteAudio.volume = els.friendVol.value / 100;
@@ -1136,7 +1136,7 @@
         } else if (!any){
           session.anyConnected = false;
           if (gen === state.sessionGen && state.connected){
-            setStatus("wait", "Network hila hai, dobara judne ki koshish ho rahi hai…");
+            setStatus("wait", "The network dropped — reconnecting…");
           }
         }
       });
@@ -1165,7 +1165,7 @@
       if (p && p.catch) p.catch(function(){ els.hearBtn.classList.remove("hidden"); });
       ev.track.onunmute = function(){
         if (gen === state.sessionGen && state.connected){
-          setStatus("on", "Dost jud gaya hai. Video aur awaz dono saath chal rahe hain.");
+          setStatus("on", "Your friend is connected. Video and voice are both live.");
         }
       };
     };
@@ -1175,10 +1175,10 @@
         state.iceRestarts = 0;
         clearTimeout(state.iceTimer); state.iceTimer = null;
         if (state.connected){
-          setStatus("on", "Dost jud gaya hai. Video aur awaz dono saath chal rahe hain.");
+          setStatus("on", "Your friend is connected. Video and voice are both live.");
         }
       } else if (pc.connectionState === "disconnected"){
-        if (state.connected) setStatus("wait", "Connection hila hai, dobara judne ki koshish ho rahi hai…");
+        if (state.connected) setStatus("wait", "The connection dropped — reconnecting…");
         clearTimeout(state.iceTimer);
         state.iceTimer = setTimeout(function(){
           if (gen === state.sessionGen && state.pc === pc &&
@@ -1194,12 +1194,12 @@
     if (gen !== state.sessionGen || !state.pc) return;
     if (state.iceRestarts >= 2){
       state.audioWarned = true;
-      setStatus("err", "Dost se direct connection nahi ban saka — aksar sakht NAT ya mobile data par hota hai. Dono Wi-Fi par aa kar room dobara banao.");
-      toast("Direct connection nahi ban saka. Dono Wi-Fi par try karo, phir room dobara banao.");
+      setStatus("err", "Could not connect directly to your friend — this often happens on strict NAT or mobile data. Both switch to Wi-Fi and create the room again.");
+      toast("Direct connection failed. Both try Wi-Fi, then create the room again.");
       return;
     }
     state.iceRestarts++;
-    setStatus("wait", "Connection dobara ban raha hai…");
+    setStatus("wait", "Reconnecting…");
     if (state.role === "host"){
       makeOffer(gen, true);
     } else if (state.signaling){
@@ -1221,8 +1221,8 @@
       state.lastSeqSeen = 0;
       setConnectedUI(true);
       setStatus("on", state.role === "host"
-        ? "Dost jud gaya hai. Video aur awaz dono saath chal rahe hain."
-        : "Room mein jud gaye ho. Video aur awaz dono saath chal rahe hain.");
+        ? "Your friend is connected. Video and voice are both live."
+        : "You are in the room. Video and voice are both live.");
       send({ type:"hello", name:myName(), videoId:state.videoId,
              time:safeTime(), playing:state.playing });
       clearInterval(state.heartbeatTimer);
@@ -1244,9 +1244,9 @@
       setConnectedUI(false);
       if (wasConnected){
         setStatus("err", state.role === "host"
-          ? "Dost ka connection band ho gaya. Woh dobara join kar sakta hai, code wohi rahega."
-          : "Connection band ho gaya. Room chhor kar dobara join karo.");
-        addChat("sys", "Dost ka connection band ho gaya.");
+          ? "Your friend disconnected. They can join again with the same code."
+          : "The connection ended. Leave the room and join again.");
+        addChat("sys", "Your friend disconnected.");
       }
       /* Host keeps listening on signaling so the friend can rejoin the
          same code; guest keeps the room until they leave or retry. */
@@ -1326,7 +1326,7 @@
             kind: "answer", to: state.remoteId,
             sdp: { type: guestPc.localDescription.type, sdp: guestPc.localDescription.sdp }
           });
-          if (!isRestart) setStatus("wait", "Dost mil gaya hai, connection ban raha hai…");
+          if (!isRestart) setStatus("wait", "Found your friend — connecting…");
         }).catch(function(){});
       } else if (msg.kind === "ice" && state.pc && msg.from === state.remoteId){
         state.pc.addIceCandidate(msg.candidate).catch(function(){});
@@ -1351,7 +1351,7 @@
       var noSignal = !(state.signaling && state.signaling.anyConnected);
       teardown(false);
       setStatus("err", noSignal
-        ? "Room server se rabta nahi ho saka — signaling server tak pohanch nahi hui. Internet ya VPN check karke dobara try karo."
+        ? "Could not reach the room server — the signaling server is unreachable. Check your internet or VPN and try again."
         : failText);
     }, ms || 30000);
   }
@@ -1366,7 +1366,7 @@
     state.role = "host";
     state.code = makeCode();
     var gen = state.sessionGen;
-    setStatus("wait", "Room ban raha hai…");
+    setStatus("wait", "Creating your room…");
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
     els.leaveBtn.classList.remove("hidden");
     ensureMic(gen).then(function(){
@@ -1376,15 +1376,15 @@
       if (gen !== state.sessionGen || !topic) return;
       beginSession(gen, topic);
       signalWatchdog(gen,
-        "Room server se rabta nahi ho saka — signaling server tak pohanch nahi hui. Internet ya VPN check karke dobara try karo.", 15000);
+        "Could not reach the room server — the signaling server is unreachable. Check your internet or VPN and try again.", 15000);
       state.onSignalReady = function(){
         if (gen !== state.sessionGen || state.connected) return;
         clearTimeout(state.connectTimer); state.connectTimer = null;
         els.roomCode.textContent = state.code;
         els.codeBox.classList.add("show");
         els.leaveBtn.classList.remove("hidden");
-        setStatus("wait", "Room tayyar hai. Code dost ko bhejo, us ke join karne ka intezar hai…");
-        toast("Room ban gaya. Code: " + state.code);
+        setStatus("wait", "Your room is ready. Send the code to your friend — waiting for them to join…");
+        toast("Room created. Code: " + state.code);
       };
       if (state.signaling.anyConnected) state.onSignalReady();
     });
@@ -1393,14 +1393,14 @@
   function joinRoom(){
     var code = (els.joinCode.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 6){
-      toast("Room code 6 harf ka hota hai. Dost se mila hua code theek se lagao.");
+      toast("A room code is 6 characters. Enter the code your friend sent you, exactly as given.");
       els.joinCode.focus();
       return;
     }
     state.role = "guest";
     state.code = code;
     var gen = state.sessionGen;
-    setStatus("wait", "Room mein jud rahe ho…");
+    setStatus("wait", "Joining the room…");
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
     els.leaveBtn.classList.remove("hidden");
     ensureMic(gen).then(function(){
@@ -1410,10 +1410,10 @@
       if (gen !== state.sessionGen || !topic) return;
       beginSession(gen, topic);
       signalWatchdog(gen,
-        "Dost se connection nahi ban saka. Code check karo, dost se kaho woh room bana kar page khula rakhe, phir dobara try karo.");
+        "Could not connect to your friend. Check the code, ask your friend to create the room and keep the page open, then try again.");
       state.onSignalReady = function(){
         if (gen !== state.sessionGen || state.connected) return;
-        setStatus("wait", "Room dhoond rahe hain…");
+        setStatus("wait", "Looking for the room…");
         var announce = function(){
           if (gen !== state.sessionGen || state.connected || !state.signaling) return;
           state.signaling.publish({ kind: "join" });
@@ -1453,8 +1453,8 @@
     try { els.remoteAudio.pause(); } catch(e){}
     els.remoteAudio.srcObject = null;
     setConnectedUI(false);
-    setStatus("", "Abhi kisi room mein nahi ho.");
-    if (announce) toast("Room chhor diya, mic band ho gaya.");
+    setStatus("", "You are not in a room yet.");
+    if (announce) toast("You left the room. Your mic is off.");
   }
 
   els.myName.addEventListener("change", function(){
@@ -1465,14 +1465,14 @@
   els.joinCode.addEventListener("keydown", function(e){ if (e.key === "Enter") joinRoom(); });
   els.leaveBtn.addEventListener("click", function(){ teardown(true); });
   els.copyCodeBtn.addEventListener("click", function(){
-    if (state.code) copyText(state.code, "Code copy ho gaya: " + state.code);
+    if (state.code) copyText(state.code, "Code copied: " + state.code);
   });
   els.copyInviteBtn.addEventListener("click", function(){
     if (!state.code) return;
     copyText(
-      "Mere saath YouTube par anime dekho. Maine jo Watch Together page ka link bheja hai woh kholo aur ye room code lagao: " + state.code +
-      " — video aur awaz dono saath chalegi. Headphones laga lena.",
-      "Invite message copy ho gaya. Dost ko bhej do."
+      "Watch anime with me on YouTube. Open the Watch Together page link I sent you and enter this room code: " + state.code +
+      " — the video and our voices will play together. Put headphones on.",
+      "Invite message copied. Send it to your friend."
     );
   });
 

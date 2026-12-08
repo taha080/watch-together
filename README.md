@@ -19,9 +19,9 @@ No accounts, no installs, no sign-up. One person creates a room, shares a short 
 ## How to use
 
 1. Open the [live demo](https://taha080.github.io/watch-together/).
-2. Paste a YouTube video link and press **Room banao** (Create room). Allow microphone access when the browser asks.
+2. Paste a YouTube video link and press **Create room**. Allow microphone access when the browser asks.
 3. Send the 6-character room code to your friend.
-4. Your friend opens the same link, enters the code, and presses **Join karo** (Join).
+4. Your friend opens the same link, enters the code, and presses **Join**.
 5. Press play — the video runs in sync for both of you while you talk.
 
 > **Tip:** Use headphones on both sides. Without them, the video sound can feed back into the microphone and your friend will hear an echo.
@@ -45,7 +45,7 @@ No accounts, no installs, no sign-up. One person creates a room, shares a short 
 - Some videos have embedding disabled by their owner, and some content (for example, certain anime) is region-locked. Those videos will not play here; most YouTube videos work.
 - A room is built for two people: one host and one guest.
 - Voice quality depends on both connections; on very restrictive networks the app falls back to TURN relays, and if a direct connection is still impossible it shows a clear message instead of failing silently.
-- The app interface is in Roman Urdu.
+- The app interface is in English.
 
 ## Privacy
 
