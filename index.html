@@ -174,6 +174,19 @@
   .msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
   .msg.them{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line);border-bottom-left-radius:4px}
   .msg.sys{align-self:center;background:none;color:var(--muted);font-size:13px;text-align:center;padding:2px 6px}
+  .people{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .people:empty{display:none}
+  .person{
+    display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;
+    background:var(--panel-2);border:1.5px solid var(--line);font-size:13px;font-weight:600;
+  }
+  .person.speaking{border-color:var(--green);box-shadow:0 0 0 2px var(--green-soft)}
+  .person .badge{
+    font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+    background:var(--accent);color:#fff;border-radius:999px;padding:2px 7px;
+  }
+  .person .mic-state{color:var(--muted);font-weight:500;font-size:12px}
+  .person .mic-state.on{color:var(--green)}
 
   .how{margin-top:26px}
   .how h2{font-family:"Bricolage Grotesque",sans-serif;font-size:24px;margin:0 0 14px}
@@ -220,9 +233,9 @@
 <body>
 <main class="wrap">
   <header class="intro">
-    <h1>Watch anime with a friend, <span class="red">at the same time.</span></h1>
-    <p>Create a room and send the code to your friend. Then you both watch <strong>the same YouTube video</strong> —
-    play, pause, and seek stay in sync on both sides, and you can <strong>talk by voice</strong> the whole time. No face camera, just voice.</p>
+    <h1>Watch anime with friends, <span class="red">at the same time.</span></h1>
+    <p>Create a room and send the code to your friends — up to <strong>6 people</strong> can join. Then you all watch
+    <strong>the same YouTube video</strong> in sync, and you can <strong>talk by voice</strong> the whole time. No face camera, just voice.</p>
   </header>
 
   <div class="layout">
@@ -235,7 +248,7 @@
             <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
           </div>
           <h2>No video loaded yet</h2>
-          <p>Paste a YouTube link in step 1. The video will play here, and when your friend joins, the same video will play for them at the same spot.</p>
+          <p>Paste a YouTube link in step 1. The video will play here, and when your friends join, the same video will play for them at the same spot.</p>
         </div>
         <button class="tap-play hidden" id="tapPlay" type="button">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
@@ -260,9 +273,10 @@
     <div class="panel">
       <section class="card chat-card" aria-labelledby="h-chat">
         <h2 id="h-chat">Quick chat</h2>
-        <p class="hint">If the mic is not working, type here instead.</p>
+        <p class="hint">Everyone in the room sees these messages. If a mic is not working, type here instead.</p>
+        <div class="people" id="peopleList" aria-label="People in the room"></div>
         <div class="chat-log" id="chatLog">
-          <p class="chat-empty" id="chatEmpty">Messages will appear here once your friend joins.</p>
+          <p class="chat-empty" id="chatEmpty">Messages will appear here once your friends join.</p>
         </div>
         <div class="row">
           <input type="text" id="chatInput" placeholder="Write a message" maxlength="500" disabled aria-label="Chat message">
@@ -272,7 +286,7 @@
 
       <section class="card" aria-labelledby="h-video">
         <h2 id="h-video"><span class="step-num">1</span> Choose a video</h2>
-        <p class="hint">Paste a link to an anime episode or any YouTube video. When your friend joins, the video loads for them automatically.</p>
+        <p class="hint">Paste a link to an anime episode or any YouTube video. The host chooses the video, and it loads for everyone in the room automatically.</p>
         <div class="row">
           <input type="url" id="videoUrl" placeholder="Paste a YouTube link here" autocomplete="off" spellcheck="false" aria-label="YouTube video link">
           <button class="btn primary" id="loadBtn" type="button">Load</button>
@@ -281,10 +295,10 @@
 
       <section class="card" aria-labelledby="h-room">
         <h2 id="h-room"><span class="step-num">2</span> Create or join a room</h2>
-        <p class="hint">One of you creates the room, the other joins with the code. That is all.</p>
+        <p class="hint">One person creates the room and shares the code. Up to 5 friends can join with it — 6 people in total.</p>
         <div class="stack">
           <div>
-            <label class="field-label" for="myName">Your name (your friend will see it)</label>
+            <label class="field-label" for="myName">Your name (your friends will see it)</label>
             <input type="text" id="myName" placeholder="For example: Taha" maxlength="24" autocomplete="name">
           </div>
           <button class="btn primary block" id="createBtn" type="button">
@@ -292,15 +306,15 @@
             Create room
           </button>
           <div class="code-box" id="codeBox">
-            <div class="code-label">SEND THIS CODE TO YOUR FRIEND</div>
+            <div class="code-label">SEND THIS CODE TO YOUR FRIENDS</div>
             <div class="code" id="roomCode">------</div>
-            <p>Your friend opens this page and enters this code, and you will be connected. Keep this page open.</p>
+            <p>Your friends open this page and enter this code to join — up to 5 of them. Keep this page open.</p>
             <div class="code-actions">
               <button class="btn" id="copyCodeBtn" type="button">Copy code</button>
               <button class="btn" id="copyInviteBtn" type="button">Copy invite message</button>
             </div>
           </div>
-          <div class="or">or join your friend's room</div>
+          <div class="or">or join a friend's room</div>
           <div class="row">
             <input type="text" id="joinCode" placeholder="Room code" maxlength="10" autocomplete="off" spellcheck="false"
                    style="text-transform:uppercase;letter-spacing:.12em;font-weight:700" aria-label="Room code">
@@ -328,12 +342,12 @@
           </div>
         </div>
         <div class="vol-row">
-          <span>Friend's voice</span>
-          <input type="range" id="friendVol" min="0" max="100" value="100" aria-label="Friend's voice volume">
+          <span>Friends' voices</span>
+          <input type="range" id="friendVol" min="0" max="100" value="100" aria-label="Friends' voices volume">
           <span id="friendVolVal">100%</span>
         </div>
-        <button class="btn block hidden" id="hearBtn" type="button" style="margin-top:12px">Tap here to hear your friend</button>
-        <p class="tip"><strong>Put headphones on.</strong> Otherwise the video sound will go into your mic and your friend will hear an echo.</p>
+        <button class="btn block hidden" id="hearBtn" type="button" style="margin-top:12px">Tap here to hear your friends</button>
+        <p class="tip"><strong>Put headphones on.</strong> Otherwise the video sound will go into your mic and your friends will hear an echo.</p>
       </section>
 
     </div>
@@ -349,24 +363,24 @@
       </div>
       <div class="how-card">
         <div class="n">2</div>
-        <h3>Send the code to your friend</h3>
-        <p>Copy the invite message and send it on WhatsApp or wherever you chat. Your friend opens this same page and enters the code — from any country.</p>
+        <h3>Send the code to your friends</h3>
+        <p>Copy the invite message and send it on WhatsApp or wherever you chat. Up to 5 friends open this same page and enter the code — from any country.</p>
       </div>
       <div class="how-card">
         <div class="n">3</div>
         <h3>Watch together, talk together</h3>
-        <p>The video plays at the same spot for both of you. If either of you plays, pauses, or skips, the same happens on the other side. Your voices stay connected the whole time.</p>
+        <p>The video plays at the same spot for everyone. The host controls play, pause, and skipping, and everyone follows. All your voices stay connected the whole time.</p>
       </div>
     </div>
     <p class="notes">
       <strong>Two things to keep in mind:</strong> some video owners disable embedding, and those videos will not play here — YouTube will say so, and you will need to load a different video.
-      And if an anime is available in one country but not the other, it will not play for the person where it is blocked; choose a video that works for both of you.
-      If the video ever drifts out of sync, press "Sync now" and you will both be back at the same spot.
+      And if an anime is available in one country but not the other, it will not play for the person where it is blocked; choose a video that works for everyone.
+      If the video ever drifts out of sync, press "Sync now" and you will be back at the same spot as the host.
     </p>
   </section>
 </main>
 
-<audio id="remoteAudio" autoplay playsinline></audio>
+<div id="remoteAudios" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -386,23 +400,28 @@
     micBtn:$("micBtn"), micWho:$("micWho"), micSub:$("micSub"), micLevel:$("micLevel"),
     friendVol:$("friendVol"), friendVolVal:$("friendVolVal"), hearBtn:$("hearBtn"),
     chatLog:$("chatLog"), chatEmpty:$("chatEmpty"), chatInput:$("chatInput"), chatSend:$("chatSend"),
-    remoteAudio:$("remoteAudio"), toast:$("toast"), tapPlay:$("tapPlay")
+    peopleList:$("peopleList"), remoteAudios:$("remoteAudios"),
+    toast:$("toast"), tapPlay:$("tapPlay")
   };
 
-    var state = {
+  var MAX_PEOPLE = 6;
+  var state = {
     role:null,            // "host" | "guest"
-    code:null,
-    signaling:null, pc:null, dc:null, inRoom:false, myId:null, remoteId:null,
-    onSignalReady:null, joinTimer:null, iceTimer:null, iceRestarts:0,
-    connected:false, friendName:null,
-    localStream:null, micOn:false, micDenied:false,
+    code:null, inRoom:false, admitted:false,
+    myId:null, hostId:null, hostGone:false,
+    roster:[],            // [{id, name}] in join order; roster[0] is the host
+    peers:{},             // id -> peer connection entry (mesh: one per other person)
+    signaling:null, onSignalReady:null,
+    joinTimer:null, rosterTimer:null, electionTimer:null, connectTimer:null,
+    heartbeatTimer:null,
+    connected:false,      // at least one peer data channel is open
+    localStream:null, micOn:false, micDenied:false, speaking:false,
     player:null, ytReady:false, videoId:null, playerReady:false,
-    playing:false, applyingRemoteUntil:0, seq:0, lastSeqSeen:0,
+    playing:false, applyingRemoteUntil:0, seq:0, seenSeq:{},
     lastPollTime:0, lastPollAt:0, pendingVideo:null,
     playerState:null, ended:false,
     suppressPlayUntil:0, suppressPauseUntil:0, suppressSeekUntil:0,
-    sessionGen:0, connectTimer:null, heartbeatTimer:null,
-    audioWarned:false, tapTimer:null
+    sessionGen:0, audioWarned:false, tapTimer:null
   };
 
   /* ---------------- helpers ---------------- */
@@ -510,7 +529,7 @@
       events: {
         onReady: function(){
           state.playerReady = true;
-          [els.playBtn, els.backBtn, els.fwdBtn].forEach(function(b){ b.disabled = false; });
+          refreshControlUI();
           if (state.pendingVideo){
             var p = state.pendingVideo; state.pendingVideo = null;
             loadVideo(p.id, p.start, p.autoplay, p.remote);
@@ -604,9 +623,15 @@
     catch(e){ return 0; }
   }
   function updateSyncNote(){
-    els.syncNote.textContent = state.connected
-      ? ("In sync with your friend" + (state.friendName ? " — " + state.friendName : ""))
-      : "Watching alone";
+    var n = state.roster.length;
+    if (state.inRoom && n > 1)
+      els.syncNote.textContent = "In sync — " + n + " of " + MAX_PEOPLE + " people";
+    else if (state.inRoom && state.role === "host")
+      els.syncNote.textContent = "Waiting for friends to join";
+    else if (state.inRoom)
+      els.syncNote.textContent = "Joining the room…";
+    else
+      els.syncNote.textContent = "Watching alone";
   }
 
   /* Poll: time readout + seek detection */
@@ -627,20 +652,21 @@
   }, 700);
 
   els.loadBtn.addEventListener("click", function(){
+    if (!canControl()){ toast("Only the host can change the video."); return; }
     var parsed = parseYouTube(els.videoUrl.value);
     if (!parsed){ toast("That does not look like a valid YouTube link. Copy the video link and paste it here."); els.videoUrl.focus(); return; }
     loadVideo(parsed.id, parsed.start, true, false);
-    if (state.connected){
-      send({ type:"load", videoId:parsed.id, time:parsed.start, playing:true });
-      toast("Video loaded — it is loaded for your friend too.");
+    if (state.inRoom){
+      broadcast({ type:"load", videoId:parsed.id, time:parsed.start, playing:true });
+      toast("Video loaded — it is loaded for everyone in the room too.");
     } else {
-      toast("Video loaded. Now create a room or join your friend's room.");
+      toast("Video loaded. Now create a room or join a friend's room.");
     }
   });
   els.videoUrl.addEventListener("keydown", function(e){ if (e.key === "Enter") els.loadBtn.click(); });
 
   els.playBtn.addEventListener("click", function(){
-    if (!state.playerReady) return;
+    if (!state.playerReady || !canControl()) return;
     els.tapPlay.classList.add("hidden");
     if (state.playing) state.player.pauseVideo();
     else {
@@ -651,32 +677,56 @@
   els.backBtn.addEventListener("click", function(){ seekBy(-10); });
   els.fwdBtn.addEventListener("click", function(){ seekBy(10); });
   function seekBy(delta){
-    if (!state.playerReady) return;
+    if (!state.playerReady || !canControl()) return;
     var dur = safeDuration();
     var target = Math.max(0, safeTime() + delta);
     if (dur > 0) target = Math.min(target, Math.max(0, dur - 1));
     state.ended = false;
     state.suppressSeekUntil = Date.now() + 1500;
     state.player.seekTo(target, true);
-    if (state.connected && state.videoId){
-      send({ type:"seek", videoId:state.videoId, time:target, playing:state.playing });
+    if (state.inRoom && state.videoId){
+      broadcast({ type:"seek", videoId:state.videoId, time:target, playing:state.playing });
     }
   }
   els.syncBtn.addEventListener("click", function(){
     if (!state.connected) return;
-    send({ type:"state-request" });
-    toast("Asked your friend to sync…");
+    if (isHost()){ sendState(); toast("Synced everyone to your spot."); }
+    else { sendTo(state.hostId, { type:"state-request" }); toast("Asked the host to sync you…"); }
   });
 
-  /* ---------------- sync messaging ---------------- */
-  function send(obj){
-    if (!state.dc || state.dc.readyState !== "open") return;
-    obj.seq = ++state.seq;
-    try { state.dc.send(JSON.stringify(obj)); } catch(e){}
+  /* ---------------- sync messaging ----------------
+     Mesh: every person has a direct data channel to every other person.
+     Only the host controls playback; guests follow. Chat/name/mic messages
+     go to everyone directly, and the host also relays them so a pair whose
+     direct connection failed still receives them (duplicates are dropped
+     by per-sender sequence numbers). */
+  function isHost(){ return state.role === "host"; }
+  function canControl(){ return !state.inRoom || isHost(); }
+  function sendRawTo(peerId, obj){
+    var p = state.peers[peerId];
+    if (!p || !p.dc || p.dc.readyState !== "open") return false;
+    try { p.dc.send(JSON.stringify(obj)); return true; } catch(e){ return false; }
+  }
+  function sendTo(peerId, obj){
+    obj.seq = ++state.seq; obj.fromId = state.myId;
+    return sendRawTo(peerId, obj);
+  }
+  function broadcast(obj, exceptId){
+    obj.seq = ++state.seq; obj.fromId = state.myId;
+    var sent = 0;
+    Object.keys(state.peers).forEach(function(id){
+      if (id !== exceptId && sendRawTo(id, obj)) sent++;
+    });
+    return sent;
+  }
+  function broadcastRaw(obj, exceptId){
+    Object.keys(state.peers).forEach(function(id){
+      if (id !== exceptId) sendRawTo(id, obj);
+    });
   }
   function sendSync(kind){
-    if (!state.connected || !state.videoId) return;
-    send({ type:kind, videoId:state.videoId, time:safeTime(), playing:state.playing });
+    if (!state.videoId || !canControl()) return;
+    broadcast({ type:kind, videoId:state.videoId, time:safeTime(), playing:state.playing });
   }
   function applyRemote(fn, expect){
     /* Buffering can delay the resulting PLAYING/PAUSED event well past a short
@@ -691,54 +741,79 @@
       state.lastPollTime = safeTime(); state.lastPollAt = Date.now();
     }, 350);
   }
-  function handleMessage(msg){
-    if (!msg || typeof msg !== "object") return;
-    if (typeof msg.seq === "number"){
-      if (msg.seq <= state.lastSeqSeen && msg.type !== "hello") return;
-      state.lastSeqSeen = msg.seq;
+  function applyPlaybackState(msg, isLoad){
+    if (!msg.videoId) return;
+    var startAt = (msg.time || 0) + (msg.playing ? 0.4 : 0);
+    if (msg.videoId !== state.videoId){
+      applyRemote(function(){ loadVideo(msg.videoId, startAt, !!msg.playing, true); },
+                  msg.playing ? "play" : "pause");
+      if (isLoad) toast("The host loaded a video.");
+    } else if (state.playerReady){
+      /* Heartbeats only correct real drift, and never fight local buffering. */
+      if (msg.heartbeat && state.playerState === 3) return;
+      var threshold = msg.heartbeat ? 2.5 : 1.2;
+      var drift = Math.abs(safeTime() - (msg.time || 0));
+      if (msg.heartbeat && drift <= threshold && !!msg.playing === state.playing) return;
+      applyRemote(function(){
+        if (drift > threshold) state.player.seekTo(startAt, true);
+        if (msg.playing) state.player.playVideo(); else state.player.pauseVideo();
+      }, msg.playing ? "play" : "pause");
+      if (msg.playing) expectPlaying(); else els.tapPlay.classList.add("hidden");
     }
+  }
+  function memberName(id){
+    for (var i = 0; i < state.roster.length; i++)
+      if (state.roster[i].id === id) return state.roster[i].name;
+    var p = state.peers[id];
+    return (p && p.name) || "Friend";
+  }
+  function handleMessage(msg, fromId){
+    if (!msg || typeof msg !== "object" || !fromId) return;
+    if (typeof msg.seq === "number"){
+      if (msg.seq <= (state.seenSeq[fromId] || 0)) return;
+      state.seenSeq[fromId] = msg.seq;
+    }
+    var peer = state.peers[fromId];
     switch(msg.type){
       case "hello":
-        state.friendName = msg.name || "Friend";
-        updateSyncNote(); refreshMicUI();
-        addChat("sys", state.friendName + " joined the room.");
-        if (msg.videoId && !state.videoId){
-          /* Guest had already loaded a video and host had none: adopt the guest's. */
-          var helloStart = (msg.time || 0) + (msg.playing ? 0.4 : 0);
-          applyRemote(function(){ loadVideo(msg.videoId, helloStart, !!msg.playing, true); },
-                      msg.playing ? "play" : "pause");
-        } else if (state.role === "host") sendState();
-        break;
-      case "name":
-        state.friendName = msg.name || state.friendName;
-        updateSyncNote(); refreshMicUI();
-        break;
-      case "state-request":
-        sendState();
-        break;
-      case "state":
-      case "load": {
-        if (!msg.videoId) break;
-        var startAt = (msg.time || 0) + (msg.playing ? 0.4 : 0);
-        if (msg.videoId !== state.videoId){
-          applyRemote(function(){ loadVideo(msg.videoId, startAt, !!msg.playing, true); },
-                      msg.playing ? "play" : "pause");
-          if (!msg.heartbeat) toast("Your friend loaded a video.");
-        } else if (state.playerReady){
-          /* Heartbeats only correct real drift, and never fight local buffering. */
-          if (msg.heartbeat && state.playerState === 3) break;
-          var threshold = msg.heartbeat ? 2.5 : 1.2;
-          var drift = Math.abs(safeTime() - (msg.time || 0));
-          if (msg.heartbeat && drift <= threshold && !!msg.playing === state.playing) break;
-          applyRemote(function(){
-            if (drift > threshold) state.player.seekTo(startAt, true);
-            if (msg.playing) state.player.playVideo(); else state.player.pauseVideo();
-          }, msg.playing ? "play" : "pause");
-          if (msg.playing) expectPlaying(); else els.tapPlay.classList.add("hidden");
+        if (peer){ peer.name = msg.name || peer.name; peer.micOn = !!msg.micOn; peer.micDenied = !!msg.micDenied; }
+        updateRosterName(fromId, msg.name);
+        renderPeople();
+        if (isHost()){
+          if (!state.videoId && msg.videoId){
+            /* Host had no video and a guest brought one: adopt it for everyone. */
+            var helloStart = (msg.time || 0) + (msg.playing ? 0.4 : 0);
+            applyRemote(function(){ loadVideo(msg.videoId, helloStart, !!msg.playing, true); },
+                        msg.playing ? "play" : "pause");
+            broadcast({ type:"load", videoId:msg.videoId, time:msg.time || 0,
+                        playing:!!msg.playing }, fromId);
+          } else {
+            sendState(fromId); /* late joiner syncs to the current video + spot */
+          }
         }
         break;
-      }
+      case "name":
+        if (peer) peer.name = msg.name || peer.name;
+        updateRosterName(fromId, msg.name);
+        renderPeople();
+        if (isHost()){ broadcastRaw(msg, fromId); broadcastRoster(); }
+        break;
+      case "mic":
+        if (peer){ peer.micOn = !!msg.micOn; peer.micDenied = !!msg.micDenied; }
+        renderPeople();
+        if (isHost()) broadcastRaw(msg, fromId);
+        break;
+      case "state-request":
+        if (isHost()) sendState(fromId);
+        break;
+      case "state":
+        if (fromId === state.hostId) applyPlaybackState(msg, false);
+        break;
+      case "load":
+        if (fromId === state.hostId) applyPlaybackState(msg, true);
+        break;
       case "play":
+        if (fromId !== state.hostId) break;
         if (state.playerReady){
           applyRemote(function(){
             if (Math.abs(safeTime() - (msg.time||0)) > 1.5) state.player.seekTo(msg.time||0, true);
@@ -748,6 +823,7 @@
         }
         break;
       case "pause":
+        if (fromId !== state.hostId) break;
         els.tapPlay.classList.add("hidden");
         if (state.playerReady) applyRemote(function(){
           state.player.pauseVideo();
@@ -755,6 +831,7 @@
         }, "pause");
         break;
       case "seek":
+        if (fromId !== state.hostId) break;
         if (state.playerReady){
           applyRemote(function(){
             state.player.seekTo(msg.time||0, true);
@@ -764,13 +841,20 @@
         }
         break;
       case "chat":
-        addChat("them", msg.text || "", msg.name || state.friendName || "Friend");
+        addChat("them", msg.text || "", msg.name || memberName(fromId));
+        if (isHost()) broadcastRaw(msg, fromId); /* relay for pairs that could not connect directly */
         break;
     }
   }
-  function sendState(heartbeat){
-    send({ type:"state", videoId:state.videoId, time:safeTime(),
-           playing:state.playing, heartbeat:!!heartbeat });
+  function updateRosterName(id, name){
+    if (!name) return;
+    for (var i = 0; i < state.roster.length; i++)
+      if (state.roster[i].id === id) state.roster[i].name = name;
+  }
+  function sendState(toId, heartbeat){
+    var obj = { type:"state", videoId:state.videoId, time:safeTime(),
+                playing:state.playing, heartbeat:!!heartbeat };
+    if (toId) sendTo(toId, obj); else broadcast(obj);
   }
 
   /* ---------------- chat ---------------- */
@@ -789,8 +873,8 @@
   }
   function sendChat(){
     var text = els.chatInput.value.trim();
-    if (!text || !state.connected) return;
-    send({ type:"chat", text:text, name:myName() });
+    if (!text || !state.inRoom) return;
+    broadcast({ type:"chat", text:text, name:myName() });
     addChat("me", text, myName());
     els.chatInput.value = "";
   }
@@ -836,28 +920,34 @@
       state.micDenied = true; state.micOn = false;
       if (!state.localStream) state.localStream = silentStream();
       refreshMicUI();
-      toast("Microphone permission was not granted. The video will still play together, but your friend will not hear your voice.");
+      toast("Microphone permission was not granted. You can still watch and chat, but nobody will hear your voice.");
       return state.localStream;
     });
   }
   function replaceCallTrack(stream){
-    try {
-      if (!state.pc) return;
-      var track = stream.getAudioTracks()[0];
-      if (!track) return;
-      var senders = state.pc.getSenders();
-      for (var i=0;i<senders.length;i++){
-        if (senders[i].track && senders[i].track.kind === "audio"){
-          senders[i].replaceTrack(track);
-          return;
+    var track = stream.getAudioTracks()[0];
+    if (!track) return;
+    Object.keys(state.peers).forEach(function(id){
+      var peer = state.peers[id], pc = peer.pc;
+      if (!pc) return;
+      try {
+        var senders = pc.getSenders(), replaced = false;
+        for (var i = 0; i < senders.length; i++){
+          if (senders[i].track && senders[i].track.kind === "audio"){
+            senders[i].replaceTrack(track); replaced = true; break;
+          }
         }
-      }
-      /* No audio sender yet (mic granted late): add the track and renegotiate
-         so the friend actually starts hearing this side. */
-      state.pc.addTrack(track, stream);
-      if (state.role === "host") makeOffer(state.sessionGen, false);
-      else if (state.signaling) state.signaling.publish({ kind:"restart-request", to:state.remoteId });
-    } catch(e){}
+        if (!replaced){
+          /* No audio sender yet (mic granted late): add the track and
+             renegotiate so this person actually starts hearing us. */
+          pc.addTrack(track, stream);
+          if (isOfferer(peer)) makeOffer(peer, false);
+          else if (state.signaling)
+            state.signaling.publish({ kind:"restart-request", to:peer.id });
+        }
+      } catch(e){}
+    });
+    broadcast({ type:"mic", micOn:state.micOn && !state.micDenied, micDenied:state.micDenied });
   }
   function refreshMicUI(){
     var on = state.micOn && !state.micDenied;
@@ -865,19 +955,20 @@
     els.micBtn.setAttribute("aria-pressed", on ? "true" : "false");
     if (state.micDenied){
       els.micWho.textContent = "Mic is off";
-      els.micSub.textContent = "Permission not granted. Tap the mic button and choose Allow.";
+      els.micSub.textContent = "Permission not granted. Tap the mic button and choose Allow. You can still watch and chat.";
     } else if (on){
       els.micWho.textContent = "Your mic is on";
-      els.micSub.textContent = state.connected
-        ? (state.friendName || "Friend") + " can hear you. Tap the mic to mute."
-        : "Your friend will hear you as soon as they join.";
+      els.micSub.textContent = state.roster.length > 1
+        ? "Everyone in the room can hear you. Tap the mic to mute."
+        : "Your friends will hear you as soon as they join.";
     } else if (state.localStream){
       els.micWho.textContent = "Mic is muted";
-      els.micSub.textContent = "Your friend cannot hear you. Tap the mic to unmute.";
+      els.micSub.textContent = "Nobody can hear you. Tap the mic to unmute.";
     } else {
       els.micWho.textContent = "Your mic is off";
       els.micSub.textContent = "It will turn on when you enter a room.";
     }
+    renderPeople();
   }
   els.micBtn.addEventListener("click", function(){
     if (levelCtx && levelCtx.state === "suspended") levelCtx.resume();
@@ -887,15 +978,24 @@
     }
     state.micOn = !state.micOn;
     state.localStream.getAudioTracks().forEach(function(t){ t.enabled = state.micOn; });
+    broadcast({ type:"mic", micOn:state.micOn && !state.micDenied, micDenied:state.micDenied });
     refreshMicUI();
     toast(state.micOn ? "Mic is on." : "Mic muted.");
   });
   els.friendVol.addEventListener("input", function(){
-    els.remoteAudio.volume = els.friendVol.value / 100;
+    Object.keys(state.peers).forEach(function(id){
+      var p = state.peers[id];
+      if (p.audioEl) p.audioEl.volume = els.friendVol.value / 100;
+    });
     els.friendVolVal.textContent = els.friendVol.value + "%";
   });
   els.hearBtn.addEventListener("click", function(){
-    els.remoteAudio.play().then(function(){ els.hearBtn.classList.add("hidden"); }).catch(function(){});
+    if (levelCtx && levelCtx.state === "suspended") levelCtx.resume();
+    var plays = Object.keys(state.peers).map(function(id){
+      var p = state.peers[id];
+      return p.audioEl ? p.audioEl.play() : Promise.resolve();
+    });
+    Promise.all(plays).then(function(){ els.hearBtn.classList.add("hidden"); }).catch(function(){});
   });
 
   var levelCtx = null, levelAnalyser = null, levelSource = null, levelBars = els.micLevel.children;
@@ -917,6 +1017,7 @@
         for (var i=0;i<data.length;i++) sum += data[i];
         var level = Math.min(1, (sum/data.length) / 90);
         if (!state.micOn) level = 0;
+        state.speaking = level > 0.22;
         for (var b=0;b<levelBars.length;b++){
           var lit = level * levelBars.length > b;
           levelBars[b].className = lit ? "lit" : "";
@@ -929,10 +1030,10 @@
 
   /* ---------------- room connection (signaling + WebRTC) ----------------
      Signaling runs over several free public MQTT-over-WebSocket brokers in
-     parallel: any ONE of them working is enough for the two browsers to find
+     parallel: any ONE of them working is enough for everyone's browsers to find
      each other. (The old build depended on a single broker, 0.peerjs.com;
      when that one socket was blocked/slow on the user's network, room
-     creation failed outright.) Media + sync data then flow peer-to-peer. */
+     creation failed outright.) Media + sync data then flow peer-to-peer between everyone in the room. */
   var SIGNAL_BROKERS = [
     "wss://broker.emqx.io:8084/mqtt",
     "wss://broker.hivemq.com:8884/mqtt",
@@ -1138,7 +1239,7 @@
           if (gen === state.sessionGen && state.onSignalReady) state.onSignalReady();
         } else if (!any){
           session.anyConnected = false;
-          if (gen === state.sessionGen && state.connected){
+          if (gen === state.sessionGen && state.inRoom){
             setStatus("wait", "The network dropped — reconnecting…");
           }
         }
@@ -1149,208 +1250,535 @@
     return session;
   }
 
-  /* ---- WebRTC peer (data channel for sync/chat + audio track for voice) ---- */
-  function newPeerConnection(gen){
-    var pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 });
-    pc.onicecandidate = function(ev){
-      if (gen !== state.sessionGen || !ev.candidate || !state.signaling) return;
-      state.signaling.publish({
-        kind: "ice", to: state.remoteId,
-        candidate: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate
-      });
-    };
-    pc.ontrack = function(ev){
-      if (gen !== state.sessionGen) return;
-      var stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
-      els.remoteAudio.srcObject = stream;
-      els.remoteAudio.volume = els.friendVol.value / 100;
-      var p = els.remoteAudio.play();
-      if (p && p.catch) p.catch(function(){ els.hearBtn.classList.remove("hidden"); });
-      ev.track.onunmute = function(){
-        if (gen === state.sessionGen && state.connected){
-          setStatus("on", "Your friend is connected. Video and voice are both live.");
-        }
-      };
-    };
-    pc.onconnectionstatechange = function(){
-      if (gen !== state.sessionGen || state.pc !== pc) return;
-      if (pc.connectionState === "connected"){
-        state.iceRestarts = 0;
-        clearTimeout(state.iceTimer); state.iceTimer = null;
-        if (state.connected){
-          setStatus("on", "Your friend is connected. Video and voice are both live.");
-        }
-      } else if (pc.connectionState === "disconnected"){
-        if (state.connected) setStatus("wait", "The connection dropped — reconnecting…");
-        clearTimeout(state.iceTimer);
-        state.iceTimer = setTimeout(function(){
-          if (gen === state.sessionGen && state.pc === pc &&
-              pc.connectionState !== "connected") restartIce(gen);
-        }, 6000);
-      } else if (pc.connectionState === "failed"){
-        restartIce(gen);
+  /* ---- group room: mesh peer connections + host-kept roster ----
+     The host keeps the roster (join order) and broadcasts it over signaling.
+     Everyone connects directly to everyone else (mesh): for each pair, the
+     person earlier in the roster sends the WebRTC offer, the later one
+     answers — so there is never offer glare. If the host leaves or drops,
+     the next person in the roster becomes host and playback control passes
+     to them; the room and the code keep working. */
+  function rosterIndex(id){
+    for (var i = 0; i < state.roster.length; i++)
+      if (state.roster[i].id === id) return i;
+    return -1;
+  }
+  function isOfferer(peer){
+    var mine = rosterIndex(state.myId), theirs = rosterIndex(peer.id);
+    return mine >= 0 && theirs >= 0 && mine < theirs;
+  }
+  function renderPeople(){
+    if (!els.peopleList) return;
+    els.peopleList.innerHTML = "";
+    if (!state.inRoom || !state.roster.length) return;
+    state.roster.forEach(function(m){
+      var chip = document.createElement("span");
+      chip.className = "person";
+      var speaking = false, micOn = null, micDenied = false;
+      if (m.id === state.myId){ speaking = state.speaking; micOn = state.micOn && !state.micDenied; micDenied = state.micDenied; }
+      else if (state.peers[m.id]){ speaking = state.peers[m.id].speaking; micOn = state.peers[m.id].micOn; micDenied = !!state.peers[m.id].micDenied; }
+      if (speaking && micOn) chip.className += " speaking";
+      var name = document.createElement("span");
+      name.textContent = m.name + (m.id === state.myId ? " (you)" : "");
+      chip.appendChild(name);
+      if (m.id === state.hostId){
+        var badge = document.createElement("span");
+        badge.className = "badge"; badge.textContent = "Host";
+        chip.appendChild(badge);
       }
-    };
-    return pc;
+      var mic = document.createElement("span");
+      mic.className = "mic-state" + (micOn ? " on" : "");
+      mic.textContent = micDenied ? "no mic" : (micOn === null ? "" : (micOn ? "mic on" : "muted"));
+      chip.appendChild(mic);
+      els.peopleList.appendChild(chip);
+    });
   }
-  function restartIce(gen){
-    if (gen !== state.sessionGen || !state.pc) return;
-    if (state.iceRestarts >= 2){
-      state.audioWarned = true;
-      setStatus("err", "Could not connect directly to your friend — this often happens on strict NAT or mobile data. Both switch to Wi-Fi and create the room again.");
-      toast("Direct connection failed. Both try Wi-Fi, then create the room again.");
-      return;
-    }
-    state.iceRestarts++;
-    setStatus("wait", "Reconnecting…");
-    if (state.role === "host"){
-      makeOffer(gen, true);
-    } else if (state.signaling){
-      state.signaling.publish({ kind: "restart-request", to: state.remoteId });
+  function refreshControlUI(){
+    var can = canControl();
+    els.loadBtn.disabled = !can;
+    els.videoUrl.disabled = !can;
+    var playerOff = !state.playerReady || !can;
+    els.playBtn.disabled = playerOff;
+    els.backBtn.disabled = playerOff;
+    els.fwdBtn.disabled = playerOff;
+  }
+  function updateRoomStatus(){
+    if (!state.inRoom) return;
+    var n = state.roster.length;
+    if (isHost()){
+      setStatus(n > 1 ? "on" : "wait", n > 1
+        ? "Room is live — " + n + " of " + MAX_PEOPLE + " people. You control playback."
+        : "Your room is ready. Send the code to your friends — waiting for them to join…");
+    } else if (state.admitted){
+      setStatus("on", "You are in the room — " + n + " of " + MAX_PEOPLE +
+        " people. " + memberName(state.hostId) + " (host) controls playback.");
     }
   }
+  function updateConnected(){
+    state.connected = Object.keys(state.peers).some(function(id){
+      return state.peers[id].dcOpen;
+    });
+    els.syncBtn.disabled = !state.connected;
+    els.chatInput.disabled = !state.inRoom;
+    els.chatSend.disabled = !state.inRoom;
+    els.leaveBtn.classList.toggle("hidden", !state.inRoom);
+    els.createBtn.disabled = !!state.inRoom;
+    els.joinBtn.disabled = !!state.inRoom;
+    updateSyncNote();
+    renderPeople();
+    refreshControlUI();
+  }
+
   function attachLocalAudio(pc){
     var stream = state.localStream || silentStream();
     if (!state.localStream) state.localStream = stream;
     var track = stream.getAudioTracks()[0];
     if (track) pc.addTrack(track, stream);
   }
-  function wireDataChannel(gen, dc){
-    state.dc = dc;
+  function attachRemoteAudio(peer, ev){
+    var stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+    if (!peer.audioEl){
+      peer.audioEl = document.createElement("audio");
+      peer.audioEl.autoplay = true;
+      peer.audioEl.playsInline = true;
+      els.remoteAudios.appendChild(peer.audioEl);
+    }
+    peer.audioEl.srcObject = stream;
+    peer.audioEl.volume = els.friendVol.value / 100;
+    var p = peer.audioEl.play();
+    if (p && p.catch) p.catch(function(){ els.hearBtn.classList.remove("hidden"); });
+    /* Speaking indicator for this person. */
+    try {
+      levelCtx = levelCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (peer.audioSource) { try { peer.audioSource.disconnect(); } catch(e){} }
+      peer.audioSource = levelCtx.createMediaStreamSource(stream);
+      peer.analyser = levelCtx.createAnalyser();
+      peer.analyser.fftSize = 256;
+      peer.audioSource.connect(peer.analyser);
+    } catch(e){}
+  }
+  /* Poll speaking levels and refresh the participant chips when they change. */
+  setInterval(function(){
+    if (!state.inRoom) return;
+    var changed = false;
+    Object.keys(state.peers).forEach(function(id){
+      var peer = state.peers[id], speaking = false;
+      if (peer.analyser && peer.micOn){
+        var data = new Uint8Array(peer.analyser.frequencyBinCount);
+        peer.analyser.getByteFrequencyData(data);
+        var sum = 0;
+        for (var i = 0; i < data.length; i++) sum += data[i];
+        speaking = (sum / data.length) / 90 > 0.22;
+      }
+      if (speaking !== peer.speaking){ peer.speaking = speaking; changed = true; }
+    });
+    if (changed || state.speaking) renderPeople();
+  }, 300);
+
+  function closePeerConnection(peer){
+    clearTimeout(peer.iceTimer); peer.iceTimer = null;
+    clearTimeout(peer.closeTimer); peer.closeTimer = null;
+    try { if (peer.dc) peer.dc.close(); } catch(e){}
+    try { if (peer.pc) peer.pc.close(); } catch(e){}
+    if (peer.audioSource) { try { peer.audioSource.disconnect(); } catch(e){} peer.audioSource = null; }
+    peer.analyser = null; peer.speaking = false;
+    if (peer.audioEl){
+      try { peer.audioEl.pause(); } catch(e){}
+      peer.audioEl.srcObject = null;
+      if (peer.audioEl.remove) peer.audioEl.remove();
+      peer.audioEl = null;
+    }
+    peer.pc = null; peer.dc = null; peer.dcOpen = false;
+    peer.offerMade = false; peer.pendingIce = [];
+  }
+  function closePeer(id){
+    var peer = state.peers[id];
+    if (!peer) return;
+    closePeerConnection(peer);
+    delete state.peers[id];
+  }
+  function ensurePeer(member){
+    var peer = state.peers[member.id];
+    if (peer){ peer.name = member.name; return peer; }
+    peer = { id:member.id, name:member.name, pc:null, dc:null, dcOpen:false,
+             micOn:null, speaking:false, iceRestarts:0, iceTimer:null,
+             closeTimer:null, pendingIce:[], audioEl:null, analyser:null,
+             audioSource:null, offerMade:false };
+    state.peers[member.id] = peer;
+    if (isOfferer(peer)) startPeerConnection(peer, true);
+    return peer;
+  }
+  function syncPeersWithRoster(){
+    state.roster.forEach(function(m){
+      if (m.id !== state.myId) ensurePeer(m);
+    });
+    Object.keys(state.peers).forEach(function(id){
+      if (rosterIndex(id) === -1) closePeer(id);
+    });
+    updateConnected();
+  }
+  function startPeerConnection(peer, offerer){
+    if (peer.pc && peer.pc.connectionState !== "closed" &&
+        peer.pc.connectionState !== "failed"){
+      if (offerer && !peer.offerMade) makeOffer(peer, false);
+      return peer.pc;
+    }
+    closePeerConnection(peer);
+    var gen = state.sessionGen;
+    var pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 });
+    peer.pc = pc;
+    pc.onicecandidate = function(ev){
+      if (gen !== state.sessionGen || !ev.candidate || !state.signaling) return;
+      state.signaling.publish({
+        kind: "ice", to: peer.id,
+        candidate: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate
+      });
+    };
+    pc.ontrack = function(ev){
+      if (gen !== state.sessionGen || peer.pc !== pc) return;
+      attachRemoteAudio(peer, ev);
+    };
+    pc.onconnectionstatechange = function(){
+      if (gen !== state.sessionGen || peer.pc !== pc) return;
+      if (pc.connectionState === "connected"){
+        peer.iceRestarts = 0;
+        clearTimeout(peer.iceTimer); peer.iceTimer = null;
+        updateRoomStatus();
+      } else if (pc.connectionState === "disconnected"){
+        clearTimeout(peer.iceTimer);
+        peer.iceTimer = setTimeout(function(){
+          if (gen === state.sessionGen && peer.pc === pc &&
+              pc.connectionState !== "connected") restartIce(peer);
+        }, 6000);
+      } else if (pc.connectionState === "failed"){
+        restartIce(peer);
+      }
+    };
+    attachLocalAudio(pc);
+    if (offerer){
+      wireDataChannel(peer, pc.createDataChannel("sync", { ordered: true }));
+      makeOffer(peer, false);
+    } else {
+      pc.ondatachannel = function(ev){
+        if (gen === state.sessionGen && peer.pc === pc) wireDataChannel(peer, ev.channel);
+      };
+    }
+    return pc;
+  }
+  function wireDataChannel(peer, dc){
+    peer.dc = dc;
+    var gen = state.sessionGen;
     dc.onopen = function(){
-      if (gen !== state.sessionGen || state.dc !== dc) return;
-      clearTimeout(state.connectTimer); state.connectTimer = null;
-      clearInterval(state.joinTimer); state.joinTimer = null;
-      state.lastSeqSeen = 0;
-      setConnectedUI(true);
-      setStatus("on", state.role === "host"
-        ? "Your friend is connected. Video and voice are both live."
-        : "You are in the room. Video and voice are both live.");
-      send({ type:"hello", name:myName(), videoId:state.videoId,
-             time:safeTime(), playing:state.playing });
-      clearInterval(state.heartbeatTimer);
-      state.heartbeatTimer = setInterval(function(){
-        if (state.role === "host" && state.connected && state.videoId && !state.ended){
-          sendState(true);
-        }
-      }, 8000);
+      if (gen !== state.sessionGen || peer.dc !== dc) return;
+      peer.dcOpen = true;
+      peer.iceRestarts = 0;
+      clearTimeout(peer.closeTimer); peer.closeTimer = null;
+      updateConnected();
+      updateRoomStatus();
+      sendTo(peer.id, { type:"hello", name:myName(),
+        micOn:state.micOn && !state.micDenied, micDenied:state.micDenied,
+        videoId:state.videoId, time:safeTime(), playing:state.playing });
     };
     dc.onmessage = function(ev){
-      if (gen !== state.sessionGen || state.dc !== dc) return;
-      try { handleMessage(JSON.parse(ev.data)); } catch(e){}
+      if (gen !== state.sessionGen || peer.dc !== dc) return;
+      try { handleMessage(JSON.parse(ev.data), peer.id); } catch(e){}
     };
     dc.onclose = function(){
-      if (gen !== state.sessionGen || state.dc !== dc) return;
-      state.dc = null;
-      clearInterval(state.heartbeatTimer); state.heartbeatTimer = null;
-      var wasConnected = state.connected;
-      setConnectedUI(false);
-      if (wasConnected){
-        setStatus("err", state.role === "host"
-          ? "Your friend disconnected. They can join again with the same code."
-          : "The connection ended. Leave the room and join again.");
-        addChat("sys", "Your friend disconnected.");
+      if (gen !== state.sessionGen || peer.dc !== dc) return;
+      peer.dcOpen = false;
+      updateConnected();
+      if (rosterIndex(peer.id) === -1) return;
+      if (isHost()){
+        /* Give them a grace period to reconnect before freeing the slot. */
+        clearTimeout(peer.closeTimer);
+        peer.closeTimer = setTimeout(function(){
+          if (gen === state.sessionGen && isHost() && !peer.dcOpen &&
+              rosterIndex(peer.id) !== -1) removeMember(peer.id);
+        }, 10000);
+      } else if (peer.id === state.hostId){
+        scheduleElection(8000);
       }
-      /* Host keeps listening on signaling so the friend can rejoin the
-         same code; guest keeps the room until they leave or retry. */
-      if (state.role === "host") closePeerOnly();
     };
   }
-  function closePeerOnly(){
-    try { if (state.dc) state.dc.close(); } catch(e){}
-    try { if (state.pc) state.pc.close(); } catch(e){}
-    state.dc = null; state.pc = null; state.remoteId = null;
-    state.iceRestarts = 0;
-    clearTimeout(state.iceTimer); state.iceTimer = null;
-  }
-  function makeOffer(gen, iceRestart){
-    var pc = state.pc;
+  function makeOffer(peer, iceRestart){
+    var pc = peer.pc, gen = state.sessionGen;
     if (!pc) return;
+    peer.offerMade = true;
     pc.createOffer(iceRestart ? { iceRestart: true } : undefined).then(function(offer){
-      if (gen !== state.sessionGen || state.pc !== pc) return null;
+      if (gen !== state.sessionGen || peer.pc !== pc) return null;
       return pc.setLocalDescription(offer);
     }).then(function(){
-      if (gen !== state.sessionGen || state.pc !== pc || !pc.localDescription) return;
+      if (gen !== state.sessionGen || peer.pc !== pc || !pc.localDescription) return;
       state.signaling.publish({
-        kind: "offer", to: state.remoteId,
+        kind: "offer", to: peer.id,
         sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
       });
     }).catch(function(){});
   }
-  function hostAcceptGuest(gen, guestId){
-    /* A (re)joining guest replaces any previous peer connection. */
-    closePeerOnly();
-    state.remoteId = guestId;
-    var pc = newPeerConnection(gen);
-    state.pc = pc;
-    attachLocalAudio(pc);
-    wireDataChannel(gen, pc.createDataChannel("sync", { ordered: true }));
-    makeOffer(gen, false);
+  function restartIce(peer){
+    if (!peer.pc || rosterIndex(peer.id) === -1) return;
+    if (peer.iceRestarts >= 2){ failPeer(peer); return; }
+    peer.iceRestarts++;
+    if (isOfferer(peer)) makeOffer(peer, true);
+    else if (state.signaling)
+      state.signaling.publish({ kind:"restart-request", to:peer.id });
   }
+  function failPeer(peer){
+    var name = peer.name || "A friend";
+    if (isHost()){
+      setStatus("err", "Could not connect directly to " + name +
+        " — this often happens on strict NAT or mobile data. They were removed from the room; the rest of you can keep watching.");
+      toast("Direct connection to " + name + " failed. They can try Wi-Fi and join again.");
+      removeMember(peer.id);
+    } else if (peer.id === state.hostId){
+      hostLost();
+    } else {
+      /* Chat still reaches them through the host relay; only direct voice
+         to this one person is missing. */
+      setStatus("err", "Could not connect directly to " + name +
+        ", so you may not hear their voice. Chat and the video still work.");
+      closePeerConnection(peer);
+      updateConnected();
+    }
+  }
+  function flushPendingIce(peer){
+    var queued = peer.pendingIce || [];
+    peer.pendingIce = [];
+    queued.forEach(function(c){
+      if (peer.pc) peer.pc.addIceCandidate(c).catch(function(){});
+    });
+  }
+
+  /* ---- roster, admission, host election ---- */
+  function broadcastRoster(){
+    if (!isHost() || !state.signaling) return;
+    state.signaling.publish({
+      kind: "roster", hostId: state.myId, members: state.roster,
+      videoId: state.videoId, time: safeTime(), playing: state.playing
+    });
+  }
+  function admitGuest(id, name){
+    if (rosterIndex(id) !== -1){
+      updateRosterName(id, name);
+      broadcastRoster();
+      return;
+    }
+    if (state.roster.length >= MAX_PEOPLE){
+      state.signaling.publish({ kind:"room-full", to:id });
+      return;
+    }
+    state.roster.push({ id:id, name:(name || "Friend").slice(0, 24) });
+    broadcastRoster();
+    syncPeersWithRoster();
+    addChat("sys", (name || "Friend") + " joined the room. " +
+      state.roster.length + " of " + MAX_PEOPLE + " people.");
+    updateRoomStatus();
+    renderPeople();
+  }
+  function removeMember(id){
+    var idx = rosterIndex(id);
+    if (idx === -1){ closePeer(id); return; }
+    var name = state.roster[idx].name;
+    state.roster.splice(idx, 1);
+    closePeer(id);
+    if (isHost()) broadcastRoster();
+    syncPeersWithRoster();
+    addChat("sys", name + " left the room. " +
+      state.roster.length + " of " + MAX_PEOPLE + " people.");
+    updateRoomStatus();
+    renderPeople();
+  }
+  function handleRoster(msg){
+    if (isHost()) return; /* the host's own roster is the truth */
+    var members = msg.members;
+    if (!Array.isArray(members) || !members.length) return;
+    var containsMe = members.some(function(m){ return m.id === state.myId; });
+    if (!state.admitted){
+      if (!containsMe || msg.hostId !== msg.from) return;
+      state.admitted = true;
+      state.hostId = msg.hostId;
+      state.hostGone = false;
+      clearInterval(state.joinTimer); state.joinTimer = null;
+      clearTimeout(state.connectTimer); state.connectTimer = null;
+      state.roster = members;
+      syncPeersWithRoster();
+      addChat("sys", "You joined the room. " + members.length + " of " +
+        MAX_PEOPLE + " people. " + memberName(state.hostId) + " is the host.");
+      updateRoomStatus();
+      renderPeople();
+      refreshMicUI();
+      if (msg.videoId) applyPlaybackState(
+        { videoId:msg.videoId, time:msg.time, playing:msg.playing, heartbeat:false }, false);
+      scheduleElection(12000);
+      return;
+    }
+    /* Admitted: only the current host (or the expected next host after the
+       old host vanished) may update the roster. */
+    if (msg.from !== state.hostId) return;
+    if (!containsMe){
+      teardown(false);
+      setStatus("err", "You are no longer in the room. Join again with the code if you want back in.");
+      return;
+    }
+    var oldIds = {};
+    state.roster.forEach(function(m){ oldIds[m.id] = m.name; });
+    var newIds = {};
+    members.forEach(function(m){ newIds[m.id] = m.name; });
+    members.forEach(function(m){
+      if (!oldIds[m.id] && m.id !== state.myId)
+        addChat("sys", m.name + " joined the room. " + members.length +
+          " of " + MAX_PEOPLE + " people.");
+    });
+    Object.keys(oldIds).forEach(function(id){
+      if (!newIds[id] && id !== state.myId)
+        addChat("sys", oldIds[id] + " left the room. " + members.length +
+          " of " + MAX_PEOPLE + " people.");
+    });
+    var hostChanged = state.hostGone;
+    state.roster = members;
+    state.hostGone = false;
+    syncPeersWithRoster();
+    if (hostChanged)
+      toast(memberName(state.hostId) + " is now the host and controls playback.");
+    updateRoomStatus();
+    renderPeople();
+    scheduleElection(12000);
+  }
+  function scheduleElection(ms){
+    clearTimeout(state.electionTimer);
+    state.electionTimer = setTimeout(function(){
+      if (!state.inRoom || isHost() || !state.admitted) return;
+      var hp = state.peers[state.hostId];
+      if (hp && hp.dcOpen){ scheduleElection(8000); return; }
+      hostLost();
+    }, ms || 8000);
+  }
+  function hostLost(){
+    if (!state.inRoom || isHost()) return;
+    var oldHostId = state.hostId;
+    var oldName = memberName(oldHostId);
+    state.roster = state.roster.filter(function(m){ return m.id !== oldHostId; });
+    closePeer(oldHostId);
+    if (!state.roster.length)
+      state.roster = [{ id:state.myId, name:myName() }];
+    addChat("sys", oldName + " (host) left the room.");
+    var next = state.roster[0];
+    syncPeersWithRoster();
+    if (next.id === state.myId){
+      becomeHost();
+    } else {
+      state.hostId = next.id;
+      state.hostGone = true;
+      setStatus("wait", next.name + " is taking over as host…");
+      renderPeople();
+      scheduleElection(8000);
+    }
+  }
+  function becomeHost(){
+    state.role = "host";
+    state.hostId = state.myId;
+    state.hostGone = false;
+    clearTimeout(state.electionTimer); state.electionTimer = null;
+    els.roomCode.textContent = state.code;
+    els.codeBox.classList.add("show");
+    broadcastRoster();
+    if (state.videoId) sendState();
+    addChat("sys", "You are now the host. You control playback, and friends can still join with the same code.");
+    toast("You are now the host.");
+    updateConnected();
+    updateRoomStatus();
+    refreshMicUI();
+  }
+  function handleBye(fromId){
+    if (!state.inRoom || fromId === state.myId) return;
+    if (isHost()){
+      if (rosterIndex(fromId) !== -1) removeMember(fromId);
+    } else if (fromId === state.hostId){
+      hostLost();
+    } else {
+      closePeer(fromId);
+      updateConnected();
+    }
+  }
+
   function handleSignal(gen, msg){
     if (gen !== state.sessionGen || !msg || !msg.kind) return;
     if (msg.to && msg.to !== state.myId) return;
-    if (state.role === "host"){
-      if (msg.kind === "join"){
-        if (msg.from !== state.remoteId || !state.pc) hostAcceptGuest(gen, msg.from);
-        else makeOffer(gen, false); /* guest still waiting: resend offer */
-      } else if (msg.kind === "answer" && state.pc && msg.from === state.remoteId){
-        if (!state.pc.currentRemoteDescription){
-          state.pc.setRemoteDescription(msg.sdp).catch(function(){});
+    switch(msg.kind){
+      case "join-request":
+        if (isHost()) admitGuest(msg.from, msg.name);
+        break;
+      case "roster":
+        handleRoster(msg);
+        break;
+      case "room-full":
+        if (!state.admitted && state.role === "guest"){
+          teardown(false);
+          setStatus("err", "This room is full — " + MAX_PEOPLE +
+            " people are already in it. Ask the host to tell you when someone leaves, then join again.");
+          toast("This room is full (" + MAX_PEOPLE + " people).");
         }
-      } else if (msg.kind === "ice" && state.pc && msg.from === state.remoteId){
-        state.pc.addIceCandidate(msg.candidate).catch(function(){});
-      } else if (msg.kind === "restart-request" && state.pc && msg.from === state.remoteId){
-        restartIce(gen);
-      }
-    } else if (state.role === "guest"){
-      if (msg.kind === "offer"){
-        if (state.remoteId && msg.from !== state.remoteId) return;
-        var isRestart = !!(state.pc && state.pc.currentRemoteDescription);
-        if (!state.pc || msg.from !== state.remoteId){
-          closePeerOnly();
-          state.remoteId = msg.from;
-          var pc = newPeerConnection(gen);
-          state.pc = pc;
-          attachLocalAudio(pc);
-          pc.ondatachannel = function(ev){ wireDataChannel(gen, ev.channel); };
-        }
-        var guestPc = state.pc;
-        guestPc.setRemoteDescription(msg.sdp).then(function(){
-          if (gen !== state.sessionGen || state.pc !== guestPc) return null;
-          return guestPc.createAnswer();
+        break;
+      case "bye":
+        handleBye(msg.from);
+        break;
+      case "offer": {
+        if (rosterIndex(msg.from) === -1) return;
+        var peer = ensurePeer({ id:msg.from, name:memberName(msg.from) });
+        if (isOfferer(peer) && peer.pc && peer.dcOpen) return; /* glare guard */
+        if (!peer.pc || peer.pc.connectionState === "closed" ||
+            peer.pc.connectionState === "failed")
+          startPeerConnection(peer, false);
+        var pc = peer.pc;
+        pc.setRemoteDescription(msg.sdp).then(function(){
+          if (gen !== state.sessionGen || peer.pc !== pc) return null;
+          flushPendingIce(peer);
+          return pc.createAnswer();
         }).then(function(answer){
-          if (!answer || gen !== state.sessionGen || state.pc !== guestPc) return null;
-          return guestPc.setLocalDescription(answer);
+          if (!answer || gen !== state.sessionGen || peer.pc !== pc) return null;
+          return pc.setLocalDescription(answer);
         }).then(function(){
-          if (gen !== state.sessionGen || state.pc !== guestPc || !guestPc.localDescription) return;
-          clearInterval(state.joinTimer); state.joinTimer = null;
+          if (gen !== state.sessionGen || peer.pc !== pc || !pc.localDescription) return;
           state.signaling.publish({
-            kind: "answer", to: state.remoteId,
-            sdp: { type: guestPc.localDescription.type, sdp: guestPc.localDescription.sdp }
+            kind: "answer", to: peer.id,
+            sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
           });
-          if (!isRestart) setStatus("wait", "Found your friend — connecting…");
         }).catch(function(){});
-      } else if (msg.kind === "ice" && state.pc && msg.from === state.remoteId){
-        state.pc.addIceCandidate(msg.candidate).catch(function(){});
+        break;
+      }
+      case "answer": {
+        var aPeer = state.peers[msg.from];
+        if (!aPeer || !aPeer.pc) return;
+        if (aPeer.pc.signalingState === "have-local-offer"){
+          var aPc = aPeer.pc;
+          aPc.setRemoteDescription(msg.sdp).then(function(){
+            if (gen === state.sessionGen && aPeer.pc === aPc) flushPendingIce(aPeer);
+          }).catch(function(){});
+        }
+        break;
+      }
+      case "ice": {
+        var iPeer = state.peers[msg.from];
+        if (!iPeer) return;
+        if (iPeer.pc && iPeer.pc.remoteDescription)
+          iPeer.pc.addIceCandidate(msg.candidate).catch(function(){});
+        else
+          iPeer.pendingIce.push(msg.candidate);
+        break;
+      }
+      case "restart-request": {
+        var rPeer = state.peers[msg.from];
+        if (rPeer && isOfferer(rPeer)) restartIce(rPeer);
+        break;
       }
     }
   }
 
-  function setConnectedUI(connected){
-    state.connected = connected;
-    els.syncBtn.disabled = !connected;
-    els.chatInput.disabled = !connected;
-    els.chatSend.disabled = !connected;
-    els.leaveBtn.classList.toggle("hidden", !(connected || state.inRoom));
-    els.createBtn.disabled = !!state.inRoom;
-    els.joinBtn.disabled = !!state.inRoom;
-    updateSyncNote(); refreshMicUI();
-  }
   function signalWatchdog(gen, failText, ms){
     clearTimeout(state.connectTimer);
     state.connectTimer = setTimeout(function(){
-      if (gen !== state.sessionGen || state.connected) return;
+      if (gen !== state.sessionGen) return;
+      if (state.role === "guest" && state.admitted) return;
+      if (state.role === "host" && state.signaling && state.signaling.anyConnected) return;
       var noSignal = !(state.signaling && state.signaling.anyConnected);
       teardown(false);
       setStatus("err", noSignal
@@ -1360,9 +1788,31 @@
   }
   function beginSession(gen, topic){
     state.inRoom = true;
-    state.myId = (state.role === "host" ? "h-" : "g-") +
-                 Math.random().toString(36).slice(2, 12);
+    state.myId = "p-" + Math.random().toString(36).slice(2, 12);
+    if (state.role === "host"){
+      state.admitted = true;
+      state.hostId = state.myId;
+      state.roster = [{ id:state.myId, name:myName() }];
+    } else {
+      state.admitted = false;
+      state.hostId = null;
+      state.roster = [];
+    }
     state.signaling = startSignaling(gen, topic, function(msg){ handleSignal(gen, msg); });
+    /* Host keeps everyone in sync and re-broadcasts the roster so late
+       joiners and host-loss detection always have fresh state. */
+    clearInterval(state.heartbeatTimer);
+    state.heartbeatTimer = setInterval(function(){
+      if (gen !== state.sessionGen) return;
+      if (isHost() && state.videoId && !state.ended && state.connected)
+        sendState(null, true);
+    }, 8000);
+    clearInterval(state.rosterTimer);
+    state.rosterTimer = setInterval(function(){
+      if (gen !== state.sessionGen) return;
+      if (isHost()) broadcastRoster();
+    }, 4000);
+    updateConnected();
   }
 
   function createRoom(){
@@ -1373,7 +1823,7 @@
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
     els.leaveBtn.classList.remove("hidden");
     ensureMic(gen).then(function(){
-      if (gen !== state.sessionGen) return;
+      if (gen !== state.sessionGen) return null;
       return roomTopic(state.code);
     }).then(function(topic){
       if (gen !== state.sessionGen || !topic) return;
@@ -1381,12 +1831,13 @@
       signalWatchdog(gen,
         "Could not reach the room server — the signaling server is unreachable. Check your internet or VPN and try again.", 15000);
       state.onSignalReady = function(){
-        if (gen !== state.sessionGen || state.connected) return;
+        if (gen !== state.sessionGen) return;
         clearTimeout(state.connectTimer); state.connectTimer = null;
         els.roomCode.textContent = state.code;
         els.codeBox.classList.add("show");
         els.leaveBtn.classList.remove("hidden");
-        setStatus("wait", "Your room is ready. Send the code to your friend — waiting for them to join…");
+        broadcastRoster();
+        updateRoomStatus();
         toast("Room created. Code: " + state.code);
       };
       if (state.signaling.anyConnected) state.onSignalReady();
@@ -1407,19 +1858,19 @@
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
     els.leaveBtn.classList.remove("hidden");
     ensureMic(gen).then(function(){
-      if (gen !== state.sessionGen) return;
+      if (gen !== state.sessionGen) return null;
       return roomTopic(code);
     }).then(function(topic){
       if (gen !== state.sessionGen || !topic) return;
       beginSession(gen, topic);
       signalWatchdog(gen,
-        "Could not connect to your friend. Check the code, ask your friend to create the room and keep the page open, then try again.");
+        "Could not find that room. Check the code, ask your friend to create the room and keep the page open, then try again.");
       state.onSignalReady = function(){
-        if (gen !== state.sessionGen || state.connected) return;
+        if (gen !== state.sessionGen || state.admitted) return;
         setStatus("wait", "Looking for the room…");
         var announce = function(){
-          if (gen !== state.sessionGen || state.connected || !state.signaling) return;
-          state.signaling.publish({ kind: "join" });
+          if (gen !== state.sessionGen || state.admitted || !state.signaling) return;
+          state.signaling.publish({ kind:"join-request", name:myName() });
         };
         announce();
         clearInterval(state.joinTimer);
@@ -1429,19 +1880,24 @@
     });
   }
 
-
   function teardown(announce){
+    if (state.signaling && state.inRoom){
+      try { state.signaling.publish({ kind:"bye" }); } catch(e){}
+    }
     state.sessionGen++;
     clearTimeout(state.connectTimer); state.connectTimer = null;
     clearInterval(state.heartbeatTimer); state.heartbeatTimer = null;
+    clearInterval(state.rosterTimer); state.rosterTimer = null;
     clearInterval(state.joinTimer); state.joinTimer = null;
-    clearTimeout(state.iceTimer); state.iceTimer = null;
-    closePeerOnly();
+    clearTimeout(state.electionTimer); state.electionTimer = null;
+    Object.keys(state.peers).forEach(function(id){ closePeer(id); });
+    state.peers = {};
     try { if (state.signaling) state.signaling.close(); } catch(e){}
-    state.signaling = null; state.inRoom = false;
-    state.myId = null; state.onSignalReady = null;
-    state.role = null; state.code = null; state.friendName = null;
-    state.lastSeqSeen = 0; state.audioWarned = false;
+    state.signaling = null; state.inRoom = false; state.admitted = false;
+    state.myId = null; state.hostId = null; state.hostGone = false;
+    state.roster = []; state.onSignalReady = null;
+    state.role = null; state.code = null;
+    state.seenSeq = {}; state.audioWarned = false; state.speaking = false;
     /* Leaving the room must actually switch the mic off. */
     if (state.localStream){
       state.localStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} });
@@ -1453,15 +1909,20 @@
     els.codeBox.classList.remove("show");
     els.hearBtn.classList.add("hidden");
     els.tapPlay.classList.add("hidden");
-    try { els.remoteAudio.pause(); } catch(e){}
-    els.remoteAudio.srcObject = null;
-    setConnectedUI(false);
+    els.remoteAudios.innerHTML = "";
+    updateConnected();
+    refreshMicUI();
     setStatus("", "You are not in a room yet.");
     if (announce) toast("You left the room. Your mic is off.");
   }
 
   els.myName.addEventListener("change", function(){
-    if (state.connected) send({ type:"name", name:myName() });
+    updateRosterName(state.myId, myName());
+    renderPeople();
+    if (state.inRoom){
+      broadcast({ type:"name", name:myName() });
+      if (isHost()) broadcastRoster();
+    }
   });
   els.createBtn.addEventListener("click", createRoom);
   els.joinBtn.addEventListener("click", joinRoom);
@@ -1473,9 +1934,9 @@
   els.copyInviteBtn.addEventListener("click", function(){
     if (!state.code) return;
     copyText(
-      "Watch anime with me on YouTube. Open the Watch Together page link I sent you and enter this room code: " + state.code +
-      " — the video and our voices will play together. Put headphones on.",
-      "Invite message copied. Send it to your friend."
+      "Watch anime with us on YouTube. Open the Watch Together page link I sent you and enter this room code: " + state.code +
+      " — up to 6 of us can watch and talk together. Put headphones on.",
+      "Invite message copied. Send it to your friends."
     );
   });
 
