@@ -65,6 +65,11 @@
   }
   .empty-stage h2{font-family:"Bricolage Grotesque",sans-serif;font-size:24px;margin:0}
   .empty-stage p{margin:0;color:var(--stage-muted);max-width:420px;line-height:1.55;font-size:15px}
+  .tap-play{
+    position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;background:rgba(0,0,0,.62);color:#fff;border:0;font-size:17px;font-weight:700;padding:20px;text-align:center;
+  }
+  .tap-play svg{width:54px;height:54px;color:var(--accent)}
   .stage-bar{
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;
     padding:12px 14px;background:#141519;color:var(--stage-ink);
@@ -230,6 +235,10 @@
           <h2>Abhi koi video nahi lagi</h2>
           <p>Pehle step mein YouTube ka link lagao. Video yahan chalegi, aur dost ke join karte hi us ke paas bhi wohi video wohi jagah se chalegi.</p>
         </div>
+        <button class="tap-play hidden" id="tapPlay" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+          <span>Video chalane ke liye yahan tap karo</span>
+        </button>
       </div>
       <div class="stage-bar">
         <button class="ctl-btn primary" id="playBtn" type="button" disabled>
@@ -375,7 +384,7 @@
     micBtn:$("micBtn"), micWho:$("micWho"), micSub:$("micSub"), micLevel:$("micLevel"),
     friendVol:$("friendVol"), friendVolVal:$("friendVolVal"), hearBtn:$("hearBtn"),
     chatLog:$("chatLog"), chatEmpty:$("chatEmpty"), chatInput:$("chatInput"), chatSend:$("chatSend"),
-    remoteAudio:$("remoteAudio"), toast:$("toast")
+    remoteAudio:$("remoteAudio"), toast:$("toast"), tapPlay:$("tapPlay")
   };
 
   var PEER_PREFIX = "ytwt-room-";
@@ -387,7 +396,11 @@
     localStream:null, micOn:false, micDenied:false,
     player:null, ytReady:false, videoId:null, playerReady:false,
     playing:false, applyingRemoteUntil:0, seq:0, lastSeqSeen:0,
-    lastPollTime:0, lastPollAt:0, pendingVideo:null
+    lastPollTime:0, lastPollAt:0, pendingVideo:null,
+    playerState:null, ended:false,
+    suppressPlayUntil:0, suppressPauseUntil:0, suppressSeekUntil:0,
+    sessionGen:0, connectTimer:null, heartbeatTimer:null,
+    codeRetries:0, audioWarned:false, tapTimer:null
   };
 
   /* ---------------- helpers ---------------- */
@@ -435,7 +448,14 @@
   /* ---------------- YouTube player ---------------- */
   var tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
-  tag.onerror = function(){ state.ytFailed = true; };
+  tag.onerror = function(){
+    state.ytFailed = true;
+    if (state.pendingVideo){
+      state.pendingVideo = null;
+      els.emptyStage.classList.remove("hidden");
+      toast("YouTube player load nahi hua. Internet check karke page refresh karo.");
+    }
+  };
   document.head.appendChild(tag);
 
   window.onYouTubeIframeAPIReady = function(){
@@ -519,9 +539,30 @@
       return;
     }
     state.videoId = id;
+    state.ended = false;
     ensurePlayer(id, start, autoplay);
     state.lastPollTime = start || 0; state.lastPollAt = Date.now();
+    if (autoplay) expectPlaying(); else els.tapPlay.classList.add("hidden");
   }
+
+  /* Browsers may block autoplay with sound; surface a tap target instead of a silent stuck video. */
+  function expectPlaying(retries){
+    clearTimeout(state.tapTimer);
+    state.tapTimer = setTimeout(function(){
+      if (!state.playerReady || !state.videoId || state.ended) return;
+      if (state.playerState === 3 && (retries || 0) < 3){
+        expectPlaying((retries || 0) + 1);
+      } else if (state.playerState !== 1 && state.playerState !== 3){
+        els.tapPlay.classList.remove("hidden");
+      }
+    }, 1800);
+  }
+  els.tapPlay.addEventListener("click", function(){
+    els.tapPlay.classList.add("hidden");
+    state.suppressPlayUntil = 0;
+    state.applyingRemoteUntil = 0;
+    if (state.playerReady) state.player.playVideo();
+  });
 
   function setPlayUI(playing){
     state.playing = playing;
@@ -533,13 +574,17 @@
     var YTS = window.YT && YT.PlayerState;
     if (!YTS) return;
     var now = Date.now();
+    state.playerState = e.data;
     if (e.data === YTS.PLAYING){
+      state.ended = false;
+      els.tapPlay.classList.add("hidden");
       setPlayUI(true);
-      if (now > state.applyingRemoteUntil) sendSync("play");
+      if (now > state.applyingRemoteUntil && now > state.suppressPlayUntil) sendSync("play");
     } else if (e.data === YTS.PAUSED){
       setPlayUI(false);
-      if (now > state.applyingRemoteUntil) sendSync("pause");
+      if (now > state.applyingRemoteUntil && now > state.suppressPauseUntil) sendSync("pause");
     } else if (e.data === YTS.ENDED){
+      state.ended = true;
       setPlayUI(false);
     } else if (e.data === YTS.BUFFERING){
       els.syncNote.textContent = "Video buffer ho rahi hai…";
@@ -567,9 +612,12 @@
     if (!state.playerReady) return;
     var t = safeTime(), d = safeDuration(), now = Date.now();
     els.timeRead.textContent = fmt(t) + " / " + fmt(d);
-    if (state.lastPollAt){
+    if (state.lastPollAt && now - state.lastPollAt < 3000){
+      /* A long gap means the tab was in the background; just re-baseline instead of
+         yanking the friend back to wherever this side froze. */
       var expected = state.lastPollTime + (state.playing ? (now - state.lastPollAt)/1000 : 0);
-      if (Math.abs(t - expected) > 2.2 && now > state.applyingRemoteUntil && state.videoId){
+      if (Math.abs(t - expected) > 2.2 && now > state.applyingRemoteUntil &&
+          now > state.suppressSeekUntil && state.videoId && !state.ended){
         sendSync("seek");
       }
     }
@@ -591,15 +639,26 @@
 
   els.playBtn.addEventListener("click", function(){
     if (!state.playerReady) return;
-    if (state.playing) state.player.pauseVideo(); else state.player.playVideo();
+    els.tapPlay.classList.add("hidden");
+    if (state.playing) state.player.pauseVideo();
+    else {
+      if (state.ended) { state.player.seekTo(0, true); state.ended = false; }
+      state.player.playVideo();
+    }
   });
   els.backBtn.addEventListener("click", function(){ seekBy(-10); });
   els.fwdBtn.addEventListener("click", function(){ seekBy(10); });
   function seekBy(delta){
     if (!state.playerReady) return;
+    var dur = safeDuration();
     var target = Math.max(0, safeTime() + delta);
+    if (dur > 0) target = Math.min(target, Math.max(0, dur - 1));
+    state.ended = false;
+    state.suppressSeekUntil = Date.now() + 1500;
     state.player.seekTo(target, true);
-    setTimeout(function(){ sendSync("seek"); }, 250);
+    if (state.connected && state.videoId){
+      send({ type:"seek", videoId:state.videoId, time:target, playing:state.playing });
+    }
   }
   els.syncBtn.addEventListener("click", function(){
     if (!state.connected) return;
@@ -617,8 +676,14 @@
     if (!state.connected || !state.videoId) return;
     send({ type:kind, videoId:state.videoId, time:safeTime(), playing:state.playing });
   }
-  function applyRemote(fn){
-    state.applyingRemoteUntil = Date.now() + 900;
+  function applyRemote(fn, expect){
+    /* Buffering can delay the resulting PLAYING/PAUSED event well past a short
+       window; suppress the matching echo for longer so it is not sent back. */
+    var now = Date.now();
+    state.applyingRemoteUntil = now + 900;
+    state.suppressSeekUntil = now + 2500;
+    if (expect === "play") state.suppressPlayUntil = now + 4000;
+    if (expect === "pause") state.suppressPauseUntil = now + 4000;
     fn();
     setTimeout(function(){
       state.lastPollTime = safeTime(); state.lastPollAt = Date.now();
@@ -635,50 +700,75 @@
         state.friendName = msg.name || "Dost";
         updateSyncNote(); refreshMicUI();
         addChat("sys", state.friendName + " room mein aa gaya hai.");
-        if (state.role === "host") sendState();
+        if (msg.videoId && !state.videoId){
+          /* Guest had already loaded a video and host had none: adopt the guest's. */
+          var helloStart = (msg.time || 0) + (msg.playing ? 0.4 : 0);
+          applyRemote(function(){ loadVideo(msg.videoId, helloStart, !!msg.playing, true); },
+                      msg.playing ? "play" : "pause");
+        } else if (state.role === "host") sendState();
+        break;
+      case "name":
+        state.friendName = msg.name || state.friendName;
+        updateSyncNote(); refreshMicUI();
         break;
       case "state-request":
         sendState();
         break;
       case "state":
       case "load": {
+        if (!msg.videoId) break;
         var startAt = (msg.time || 0) + (msg.playing ? 0.4 : 0);
-        if (msg.videoId && msg.videoId !== state.videoId){
-          applyRemote(function(){ loadVideo(msg.videoId, startAt, !!msg.playing, true); });
-          toast("Dost ne video laga di hai.");
-        } else if (msg.videoId && state.playerReady){
+        if (msg.videoId !== state.videoId){
+          applyRemote(function(){ loadVideo(msg.videoId, startAt, !!msg.playing, true); },
+                      msg.playing ? "play" : "pause");
+          if (!msg.heartbeat) toast("Dost ne video laga di hai.");
+        } else if (state.playerReady){
+          /* Heartbeats only correct real drift, and never fight local buffering. */
+          if (msg.heartbeat && state.playerState === 3) break;
+          var threshold = msg.heartbeat ? 2.5 : 1.2;
+          var drift = Math.abs(safeTime() - (msg.time || 0));
+          if (msg.heartbeat && drift <= threshold && !!msg.playing === state.playing) break;
           applyRemote(function(){
-            if (Math.abs(safeTime() - (msg.time||0)) > 1.2) state.player.seekTo(startAt, true);
+            if (drift > threshold) state.player.seekTo(startAt, true);
             if (msg.playing) state.player.playVideo(); else state.player.pauseVideo();
-          });
+          }, msg.playing ? "play" : "pause");
+          if (msg.playing) expectPlaying(); else els.tapPlay.classList.add("hidden");
         }
         break;
       }
       case "play":
-        if (state.playerReady) applyRemote(function(){
-          if (Math.abs(safeTime() - (msg.time||0)) > 1.5) state.player.seekTo(msg.time||0, true);
-          state.player.playVideo();
-        });
+        if (state.playerReady){
+          applyRemote(function(){
+            if (Math.abs(safeTime() - (msg.time||0)) > 1.5) state.player.seekTo(msg.time||0, true);
+            state.player.playVideo();
+          }, "play");
+          expectPlaying();
+        }
         break;
       case "pause":
+        els.tapPlay.classList.add("hidden");
         if (state.playerReady) applyRemote(function(){
           state.player.pauseVideo();
           if (Math.abs(safeTime() - (msg.time||0)) > 1.5) state.player.seekTo(msg.time||0, true);
-        });
+        }, "pause");
         break;
       case "seek":
-        if (state.playerReady) applyRemote(function(){
-          state.player.seekTo(msg.time||0, true);
-          if (msg.playing) state.player.playVideo(); else state.player.pauseVideo();
-        });
+        if (state.playerReady){
+          applyRemote(function(){
+            state.player.seekTo(msg.time||0, true);
+            if (msg.playing) state.player.playVideo(); else state.player.pauseVideo();
+          }, msg.playing ? "play" : "pause");
+          if (msg.playing) expectPlaying();
+        }
         break;
       case "chat":
         addChat("them", msg.text || "", msg.name || state.friendName || "Dost");
         break;
     }
   }
-  function sendState(){
-    send({ type:"state", videoId:state.videoId, time:safeTime(), playing:state.playing });
+  function sendState(heartbeat){
+    send({ type:"state", videoId:state.videoId, time:safeTime(),
+           playing:state.playing, heartbeat:!!heartbeat });
   }
 
   /* ---------------- chat ---------------- */
@@ -715,7 +805,7 @@
       return dest.stream;
     } catch(e){ return new MediaStream(); }
   }
-  function ensureMic(){
+  function ensureMic(gen){
     if (state.localStream && !state.micDenied) return Promise.resolve(state.localStream);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       state.micDenied = true;
@@ -727,6 +817,11 @@
       audio:{ echoCancellation:true, noiseSuppression:true, autoGainControl:true },
       video:false
     }).then(function(stream){
+      if (gen !== undefined && gen !== state.sessionGen){
+        /* User left while the mic prompt was open; do not leave the mic on. */
+        stream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} });
+        return stream;
+      }
       state.localStream = stream;
       state.micDenied = false;
       state.micOn = true;
@@ -735,6 +830,7 @@
       replaceCallTrack(stream);
       return stream;
     }).catch(function(){
+      if (gen !== undefined && gen !== state.sessionGen) return silentStream();
       state.micDenied = true; state.micOn = false;
       if (!state.localStream) state.localStream = silentStream();
       refreshMicUI();
@@ -774,6 +870,7 @@
     }
   }
   els.micBtn.addEventListener("click", function(){
+    if (levelCtx && levelCtx.state === "suspended") levelCtx.resume();
     if (state.micDenied || !state.localStream){
       ensureMic().then(function(){ if (!state.micDenied) toast("Mic on ho gaya."); });
       return;
@@ -791,11 +888,14 @@
     els.remoteAudio.play().then(function(){ els.hearBtn.classList.add("hidden"); }).catch(function(){});
   });
 
-  var levelCtx = null, levelAnalyser = null, levelBars = els.micLevel.children;
+  var levelCtx = null, levelAnalyser = null, levelSource = null, levelBars = els.micLevel.children;
   function startLevelMeter(stream){
     try {
       levelCtx = levelCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (levelCtx.state === "suspended") levelCtx.resume();
+      if (levelSource) { try { levelSource.disconnect(); } catch(e){} }
       var src = levelCtx.createMediaStreamSource(stream);
+      levelSource = src;
       levelAnalyser = levelCtx.createAnalyser();
       levelAnalyser.fftSize = 256;
       src.connect(levelAnalyser);
@@ -818,12 +918,20 @@
   }
 
   /* ---------------- peer connection ---------------- */
-  function peerAvailable(){
-    if (typeof window.Peer === "undefined"){
-      toast("Connection wali library load nahi hui. Internet check karke page refresh karo.");
-      return false;
-    }
-    return true;
+  function ensurePeerLib(cb){
+    if (typeof window.Peer !== "undefined") { cb(true); return; }
+    /* First script load may have failed transiently; retry once before giving up. */
+    var s = document.createElement("script");
+    s.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+    s.onload = function(){ cb(typeof window.Peer !== "undefined"); };
+    s.onerror = function(){ cb(false); };
+    document.head.appendChild(s);
+  }
+  function peerLibFailed(){
+    els.createBtn.disabled = false; els.joinBtn.disabled = false;
+    els.leaveBtn.classList.add("hidden");
+    setStatus("err", "Connection wali library load nahi hui. Internet check karke page refresh karo.");
+    toast("Connection wali library load nahi hui. Internet check karke page refresh karo.");
   }
   function setConnectedUI(connected){
     state.connected = connected;
@@ -836,29 +944,62 @@
     updateSyncNote(); refreshMicUI();
   }
   function wireConn(conn){
-    state.conn = conn;
+    /* A rejoining friend replaces the old connection; close the stale one so its
+       late "close" event cannot tear down the fresh session. */
+    if (state.conn && state.conn !== conn){
+      var stale = state.conn;
+      state.conn = conn;
+      try { stale.close(); } catch(e){}
+    } else {
+      state.conn = conn;
+    }
     conn.on("open", function(){
+      if (state.conn !== conn) return;
+      clearTimeout(state.connectTimer); state.connectTimer = null;
+      state.lastSeqSeen = 0;
       setConnectedUI(true);
       setStatus("on", state.role === "host"
         ? "Dost jud gaya hai. Video aur awaz dono saath chal rahe hain."
         : "Room mein jud gaye ho. Video aur awaz dono saath chal rahe hain.");
-      send({ type:"hello", name:myName() });
-      if (state.role === "guest") send({ type:"state-request" });
+      send({ type:"hello", name:myName(), videoId:state.videoId,
+             time:safeTime(), playing:state.playing });
+      /* Host is the clock: a slow heartbeat quietly fixes drift over a long episode. */
+      clearInterval(state.heartbeatTimer);
+      state.heartbeatTimer = setInterval(function(){
+        if (state.role === "host" && state.connected && state.videoId && !state.ended){
+          sendState(true);
+        }
+      }, 8000);
     });
-    conn.on("data", handleMessage);
+    conn.on("data", function(msg){
+      if (state.conn === conn) handleMessage(msg);
+    });
     conn.on("close", function(){
-      if (state.conn === conn) state.conn = null;
+      if (state.conn !== conn) return;
+      state.conn = null;
+      clearInterval(state.heartbeatTimer); state.heartbeatTimer = null;
       setConnectedUI(false);
-      setStatus("err", "Dost ka connection band ho gaya. Woh dobara join kar sakta hai, code wohi rahega.");
+      setStatus("err", state.role === "host"
+        ? "Dost ka connection band ho gaya. Woh dobara join kar sakta hai, code wohi rahega."
+        : "Connection band ho gaya. Room chhor kar dobara join karo.");
       addChat("sys", "Dost ka connection band ho gaya.");
     });
     conn.on("error", function(){
+      if (state.conn !== conn) return;
       setStatus("err", "Connection mein masla aa gaya. Page refresh karke dobara try karo.");
     });
   }
   function wireCall(call){
-    state.call = call;
+    if (state.call && state.call !== call){
+      var staleCall = state.call;
+      state.call = call;
+      try { staleCall.close(); } catch(e){}
+    } else {
+      state.call = call;
+    }
+    state.audioWarned = false;
     call.on("stream", function(remote){
+      if (state.call !== call) return;
       els.remoteAudio.srcObject = remote;
       els.remoteAudio.volume = els.friendVol.value / 100;
       var p = els.remoteAudio.play();
@@ -868,52 +1009,99 @@
       if (state.call === call) state.call = null;
     });
     call.on("error", function(){});
+    /* If the audio path itself fails (strict NAT etc.), say so instead of silent chat-only. */
+    setTimeout(function(){
+      try {
+        var pc = call.peerConnection;
+        if (!pc || state.call !== call) return;
+        pc.addEventListener("iceconnectionstatechange", function(){
+          if (state.call !== call || state.audioWarned) return;
+          if (pc.iceConnectionState === "failed"){
+            state.audioWarned = true;
+            toast("Awaz ka connection nahi ban saka. Video aur chat chalegi — awaz ke liye room chhor kar dobara join karo.");
+          }
+        });
+      } catch(e){}
+    }, 0);
   }
   function peerError(err){
     var type = err && err.type;
     if (type === "peer-unavailable"){
-      setStatus("err", "Ye code wala room nahi mila. Code check karo, aur dost se kaho woh room bana kar page khula rakhe.");
       teardown(false);
+      setStatus("err", "Ye code wala room nahi mila. Code check karo, aur dost se kaho woh room bana kar page khula rakhe.");
     } else if (type === "unavailable-id"){
-      /* host code collision: retry with a fresh code */
-      if (state.role === "host"){ state.peer = null; createRoom(); }
+      /* Host code collision: destroy the dead peer and retry with a fresh code. */
+      if (state.role === "host" && state.codeRetries < 3){
+        state.codeRetries++;
+        var dead = state.peer; state.peer = null;
+        try { if (dead) dead.destroy(); } catch(e){}
+        createRoom();
+      } else {
+        teardown(false);
+        setStatus("err", "Room nahi ban saka. Dobara try karo.");
+      }
     } else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed"){
-      setStatus("err", "Network ka masla hai. Internet check karke dobara try karo.");
+      if (state.connected){
+        /* Existing WebRTC link can survive a signaling hiccup; peer reconnects itself. */
+        setStatus("wait", "Network hila hai, connection dobara ban raha hai…");
+        try { if (state.peer) state.peer.reconnect(); } catch(e){}
+      } else {
+        teardown(false);
+        setStatus("err", "Network ka masla hai. Internet check karke dobara try karo.");
+      }
     } else if (type === "browser-incompatible"){
+      teardown(false);
       setStatus("err", "Ye browser audio call support nahi karta. Chrome ya Edge mein kholo.");
-    } else {
+    } else if (!state.connected) {
+      teardown(false);
       setStatus("err", "Connection nahi ban saka. Dobara try karo.");
     }
   }
 
   function createRoom(){
-    if (!peerAvailable()) return;
     state.role = "host";
     state.code = makeCode();
+    var gen = state.sessionGen;
     setStatus("wait", "Room ban raha hai…");
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
-    ensureMic().then(function(stream){
-      var peer = new Peer(PEER_PREFIX + state.code.toLowerCase(), { debug:0 });
-      state.peer = peer;
-      peer.on("open", function(){
-        els.roomCode.textContent = state.code;
-        els.codeBox.classList.add("show");
-        els.leaveBtn.classList.remove("hidden");
-        setStatus("wait", "Room tayyar hai. Code dost ko bhejo, us ke join karne ka intezar hai…");
-        toast("Room ban gaya. Code: " + state.code);
+    els.leaveBtn.classList.remove("hidden");
+    ensurePeerLib(function(ok){
+      if (gen !== state.sessionGen) return;
+      if (!ok) { peerLibFailed(); return; }
+      ensureMic(gen).then(function(stream){
+        if (gen !== state.sessionGen) return;
+        var peer = new Peer(PEER_PREFIX + state.code.toLowerCase(), { debug:0 });
+        state.peer = peer;
+        clearTimeout(state.connectTimer);
+        state.connectTimer = setTimeout(function(){
+          if (gen !== state.sessionGen || state.connected) return;
+          teardown(false);
+          setStatus("err", "Room nahi ban saka — connection atak gaya. Internet check karke dobara try karo.");
+        }, 20000);
+        peer.on("open", function(){
+          if (gen !== state.sessionGen) return;
+          clearTimeout(state.connectTimer); state.connectTimer = null;
+          state.codeRetries = 0;
+          els.roomCode.textContent = state.code;
+          els.codeBox.classList.add("show");
+          els.leaveBtn.classList.remove("hidden");
+          setStatus("wait", "Room tayyar hai. Code dost ko bhejo, us ke join karne ka intezar hai…");
+          toast("Room ban gaya. Code: " + state.code);
+        });
+        peer.on("connection", function(conn){ wireConn(conn); });
+        peer.on("call", function(call){
+          /* Answer with the current stream, not the one captured at room creation
+             (mic may have been granted only after the room was made). */
+          call.answer(state.localStream || stream);
+          wireCall(call);
+        });
+        peer.on("disconnected", function(){ if (state.peer === peer) { try { peer.reconnect(); } catch(e){} } });
+        peer.on("error", function(err){ if (state.peer === peer) peerError(err); });
       });
-      peer.on("connection", function(conn){ wireConn(conn); });
-      peer.on("call", function(call){
-        call.answer(stream);
-        wireCall(call);
-      });
-      peer.on("disconnected", function(){ try { peer.reconnect(); } catch(e){} });
-      peer.on("error", peerError);
     });
   }
 
   function joinRoom(){
-    if (!peerAvailable()) return;
     var code = (els.joinCode.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length !== 6){
       toast("Room code 6 harf ka hota hai. Dost se mila hua code theek se lagao.");
@@ -922,35 +1110,66 @@
     }
     state.role = "guest";
     state.code = code;
+    var gen = state.sessionGen;
     setStatus("wait", "Room mein jud rahe ho…");
     els.createBtn.disabled = true; els.joinBtn.disabled = true;
-    ensureMic().then(function(stream){
-      var peer = new Peer({ debug:0 });
-      state.peer = peer;
-      peer.on("open", function(){
-        var hostId = PEER_PREFIX + code.toLowerCase();
-        wireConn(peer.connect(hostId, { reliable:true }));
-        wireCall(peer.call(hostId, stream));
+    els.leaveBtn.classList.remove("hidden");
+    ensurePeerLib(function(ok){
+      if (gen !== state.sessionGen) return;
+      if (!ok) { peerLibFailed(); return; }
+      ensureMic(gen).then(function(stream){
+        if (gen !== state.sessionGen) return;
+        var peer = new Peer({ debug:0 });
+        state.peer = peer;
+        clearTimeout(state.connectTimer);
+        state.connectTimer = setTimeout(function(){
+          if (gen !== state.sessionGen || state.connected) return;
+          teardown(false);
+          setStatus("err", "Dost se connection nahi ban saka. Code check karo, dost se kaho page khula rakhe, phir dobara try karo.");
+        }, 25000);
+        peer.on("open", function(){
+          if (gen !== state.sessionGen) return;
+          var hostId = PEER_PREFIX + code.toLowerCase();
+          wireConn(peer.connect(hostId, { reliable:true }));
+          wireCall(peer.call(hostId, state.localStream || stream));
+        });
+        peer.on("disconnected", function(){ if (state.peer === peer) { try { peer.reconnect(); } catch(e){} } });
+        peer.on("error", function(err){ if (state.peer === peer) peerError(err); });
       });
-      peer.on("disconnected", function(){ try { peer.reconnect(); } catch(e){} });
-      peer.on("error", peerError);
     });
   }
 
   function teardown(announce){
+    state.sessionGen++;
+    clearTimeout(state.connectTimer); state.connectTimer = null;
+    clearInterval(state.heartbeatTimer); state.heartbeatTimer = null;
     try { if (state.conn) state.conn.close(); } catch(e){}
     try { if (state.call) state.call.close(); } catch(e){}
     try { if (state.peer) state.peer.destroy(); } catch(e){}
     state.conn = null; state.call = null; state.peer = null;
     state.role = null; state.code = null; state.friendName = null;
-    state.lastSeqSeen = 0;
+    state.lastSeqSeen = 0; state.codeRetries = 0; state.audioWarned = false;
+    /* Leaving the room must actually switch the mic off. */
+    if (state.localStream){
+      state.localStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} });
+      state.localStream = null;
+    }
+    state.micOn = false; state.micDenied = false;
+    levelAnalyser = null;
+    if (levelSource) { try { levelSource.disconnect(); } catch(e){} levelSource = null; }
     els.codeBox.classList.remove("show");
+    els.hearBtn.classList.add("hidden");
+    els.tapPlay.classList.add("hidden");
+    try { els.remoteAudio.pause(); } catch(e){}
     els.remoteAudio.srcObject = null;
     setConnectedUI(false);
     setStatus("", "Abhi kisi room mein nahi ho.");
-    if (announce) toast("Room chhor diya.");
+    if (announce) toast("Room chhor diya, mic band ho gaya.");
   }
 
+  els.myName.addEventListener("change", function(){
+    if (state.connected) send({ type:"name", name:myName() });
+  });
   els.createBtn.addEventListener("click", createRoom);
   els.joinBtn.addEventListener("click", joinRoom);
   els.joinCode.addEventListener("keydown", function(e){ if (e.key === "Enter") joinRoom(); });
@@ -961,7 +1180,7 @@
   els.copyInviteBtn.addEventListener("click", function(){
     if (!state.code) return;
     copyText(
-      "Mere saath YouTube par anime dekho. Watch Together wala page kholo aur ye room code lagao: " + state.code +
+      "Mere saath YouTube par anime dekho. Maine jo Watch Together page ka link bheja hai woh kholo aur ye room code lagao: " + state.code +
       " — video aur awaz dono saath chalegi. Headphones laga lena.",
       "Invite message copy ho gaya. Dost ko bhej do."
     );
