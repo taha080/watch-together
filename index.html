@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="ur">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>YouTube Watch Together</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eceef1; --panel:#ffffff; --panel-2:#f4f5f7; --ink:#17181c; --muted:#5c6068;
+    --line:#d8dbe0; --accent:#d92d20; --accent-ink:#ffffff; --accent-soft:#fdeceb;
+    --amber:#b54708; --amber-soft:#fffaeb; --green:#067647; --green-soft:#ecfdf3;
+    --stage:#0c0d10; --stage-ink:#f5f5f4; --stage-muted:#a7abb3;
+    --radius:16px; --shadow:0 10px 30px rgba(16,18,24,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101114; --panel:#1a1b1f; --panel-2:#222329; --ink:#f2f2f0; --muted:#a7abb3;
+      --line:#2e2f36; --accent:#ff4d42; --accent-ink:#ffffff; --accent-soft:#3a1d1b;
+      --amber:#fdb022; --amber-soft:#33270e; --green:#32d583; --green-soft:#0d2b1d;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  button:disabled{cursor:not-allowed;opacity:.55}
+  :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 18px 40px}
+  .intro{max-width:760px;margin:4px 0 18px}
+  .intro h1{
+    font-family:"Bricolage Grotesque","Public Sans",sans-serif;
+    font-size:clamp(28px,4.4vw,44px);line-height:1.05;letter-spacing:0;margin:0 0 8px;font-weight:800;
+  }
+  .intro h1 .red{color:var(--accent)}
+  .intro p{margin:0;color:var(--muted);font-size:16px;line-height:1.55}
+  .intro p strong{color:var(--ink)}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;align-items:start}
+
+  /* ---------- stage ---------- */
+  .stage-card{background:var(--stage);border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+  .stage{position:relative;aspect-ratio:16/9;background:#000}
+  .stage iframe,.stage #player{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .empty-stage{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;text-align:center;padding:24px;color:var(--stage-ink);
+    background:
+      repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.045) 46px 47px),
+      #0c0d10;
+  }
+  .empty-stage .reel{
+    flex:none;width:74px;height:74px;border-radius:50%;border:2px solid #33363f;display:grid;place-items:center;color:var(--accent);
+  }
+  .empty-stage h2{font-family:"Bricolage Grotesque",sans-serif;font-size:24px;margin:0}
+  .empty-stage p{margin:0;color:var(--stage-muted);max-width:420px;line-height:1.55;font-size:15px}
+  .stage-bar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:12px 14px;background:#141519;color:var(--stage-ink);
+  }
+  .stage-bar .spacer{flex:1}
+  .time-read{font-variant-numeric:tabular-nums;color:var(--stage-muted);font-size:14px;min-width:96px}
+  .sync-note{color:var(--stage-muted);font-size:13px}
+  .ctl-btn{
+    min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;border:1px solid #33363f;
+    background:#1e2026;color:#f5f5f4;font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center;
+  }
+  .ctl-btn:hover{background:#282a32}
+  .ctl-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;padding:0 20px}
+  .ctl-btn.primary:hover{filter:brightness(1.08)}
+  .ctl-btn svg{width:18px;height:18px;flex:none}
+
+  /* ---------- side panel ---------- */
+  .panel{display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+  .card h2{
+    font-family:"Bricolage Grotesque",sans-serif;font-size:18px;margin:0 0 4px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .step-num{
+    width:26px;height:26px;flex:none;border-radius:50%;background:var(--accent);color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;
+    font-family:"Public Sans",sans-serif;line-height:1;
+  }
+  .card .hint{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:1.5}
+  .row{display:flex;gap:8px}
+  .row>*{min-width:0}
+  input[type="text"],input[type="url"]{
+    width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--ink);font-size:16px;
+  }
+  input::placeholder{color:var(--muted)}
+  .btn{
+    min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--ink);font-weight:700;white-space:nowrap;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.block{width:100%}
+  .btn svg{width:18px;height:18px;flex:none}
+  label.field-label{display:block;font-size:13px;font-weight:700;margin:0 0 6px;color:var(--muted)}
+  .stack{display:flex;flex-direction:column;gap:10px}
+  .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;font-weight:600;margin:2px 0}
+  .or::before,.or::after{content:"";height:1px;background:var(--line);flex:1}
+
+  .code-box{
+    display:none;background:var(--amber-soft);border:1.5px dashed var(--amber);
+    border-radius:14px;padding:14px;text-align:center;
+  }
+  .code-box.show{display:block}
+  .code-box .code-label{font-size:13px;font-weight:700;color:var(--amber);margin-bottom:2px}
+  .code-box .code{
+    font-family:"Bricolage Grotesque",sans-serif;font-size:40px;font-weight:800;letter-spacing:.14em;
+    line-height:1.1;font-variant-numeric:tabular-nums;
+  }
+  .code-box p{margin:6px 0 12px;color:var(--muted);font-size:14px;line-height:1.5}
+  .code-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+  .status{
+    display:flex;align-items:center;gap:10px;border-radius:12px;padding:12px 14px;
+    background:var(--panel-2);border:1px solid var(--line);font-size:14.5px;line-height:1.45;
+  }
+  .dot{width:11px;height:11px;border-radius:50%;background:#98a2b3;flex:none}
+  .dot.wait{background:var(--amber);animation:pulse 1.4s ease-in-out infinite}
+  .dot.on{background:var(--green)}
+  .dot.err{background:var(--accent)}
+  @keyframes pulse{50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.dot.wait{animation:none}}
+
+  .audio-row{display:flex;align-items:center;gap:12px}
+  .mic-btn{
+    width:56px;height:56px;flex:none;border-radius:50%;border:0;display:grid;place-items:center;
+    background:var(--green-soft);color:var(--green);
+  }
+  .mic-btn svg{width:26px;height:26px}
+  .mic-btn.muted{background:var(--accent-soft);color:var(--accent)}
+  .audio-meta{flex:1;min-width:0}
+  .audio-meta .who{font-weight:700;font-size:15px}
+  .audio-meta .sub{color:var(--muted);font-size:13.5px;margin-top:1px}
+  .level{display:flex;gap:3px;align-items:flex-end;height:16px;margin-top:6px}
+  .level i{width:5px;border-radius:2px;background:var(--line);height:4px;transition:height .08s linear}
+  .level i.lit{background:var(--green)}
+  .vol-row{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--muted);font-size:13.5px;font-weight:600}
+  .vol-row input[type="range"]{flex:1;min-height:36px;accent-color:var(--accent)}
+  .tip{margin:12px 0 0;font-size:13.5px;color:var(--muted);line-height:1.55}
+  .tip strong{color:var(--ink)}
+
+  .chat-log{
+    display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;
+    padding:4px 2px;margin-bottom:10px;
+  }
+  .chat-empty{color:var(--muted);font-size:14px;margin:0}
+  .msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+  .msg .from{display:block;font-size:11.5px;font-weight:700;opacity:.75;margin-bottom:2px}
+  .msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+  .msg.them{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .msg.sys{align-self:center;background:none;color:var(--muted);font-size:13px;text-align:center;padding:2px 6px}
+
+  .how{margin-top:26px}
+  .how h2{font-family:"Bricolage Grotesque",sans-serif;font-size:24px;margin:0 0 14px}
+  .how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .how-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .how-card .n{
+    font-family:"Bricolage Grotesque",sans-serif;font-size:34px;font-weight:800;color:var(--accent);line-height:1;
+  }
+  .how-card h3{margin:10px 0 6px;font-size:16.5px}
+  .how-card p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.6}
+  .notes{margin-top:16px;color:var(--muted);font-size:14px;line-height:1.65;max-width:860px}
+  .notes strong{color:var(--ink)}
+  .toast{
+    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;
+    font-weight:600;font-size:14.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;
+    max-width:calc(100vw - 32px);text-align:center;box-shadow:var(--shadow);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .hidden{display:none!important}
+
+  @media (max-width:920px){
+    .layout{grid-template-columns:1fr}
+    .how-grid{grid-template-columns:1fr}
+    .stage-card.playing{position:sticky;top:8px;z-index:20}
+  }
+  @media (max-width:480px){
+    .wrap{padding:14px 12px 36px}
+    .code-box .code{font-size:34px}
+    .stage-bar{gap:6px;padding:10px}
+    .ctl-btn{padding:0 10px}
+    .ctl-btn.primary{padding:0 14px}
+    .time-read{min-width:0;font-size:13px}
+    .sync-note{display:none}
+    #syncBtn{margin-left:auto}
+    .empty-stage{gap:8px;padding:16px}
+    .empty-stage .reel{width:52px;height:52px}
+    .empty-stage h2{font-size:20px}
+    .empty-stage p{font-size:13.5px;line-height:1.45}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="intro">
+    <h1>Dost ke saath anime, <span class="red">ek hi time par.</span></h1>
+    <p>Ek room banao, code apne dost ko bhej do. Phir dono <strong>ek hi YouTube video</strong> dekho ge —
+    play, pause aur seek dono taraf saath saath chalega, aur <strong>audio par baat</strong> bhi hoti rahegi. Face camera nahi hai, sirf awaz.</p>
+  </header>
+
+  <div class="layout">
+    <!-- Player -->
+    <section class="stage-card" id="stageCard" aria-label="Video player">
+      <div class="stage">
+        <div id="player"></div>
+        <div class="empty-stage" id="emptyStage">
+          <div class="reel" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+          </div>
+          <h2>Abhi koi video nahi lagi</h2>
+          <p>Pehle step mein YouTube ka link lagao. Video yahan chalegi, aur dost ke join karte hi us ke paas bhi wohi video wohi jagah se chalegi.</p>
+        </div>
+      </div>
+      <div class="stage-bar">
+        <button class="ctl-btn primary" id="playBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="playIcon" d="M8 5.5v13l11-6.5z"/></svg>
+          <span id="playLabel">Play</span>
+        </button>
+        <button class="ctl-btn" id="backBtn" type="button" disabled aria-label="10 second peeche">−10s</button>
+        <button class="ctl-btn" id="fwdBtn" type="button" disabled aria-label="10 second aage">+10s</button>
+        <span class="time-read" id="timeRead">0:00 / 0:00</span>
+        <span class="spacer"></span>
+        <span class="sync-note" id="syncNote">Akele dekh rahe ho</span>
+        <button class="ctl-btn" id="syncBtn" type="button" disabled>Sync karo</button>
+      </div>
+    </section>
+
+    <!-- Controls -->
+    <div class="panel">
+      <section class="card" aria-labelledby="h-video">
+        <h2 id="h-video"><span class="step-num">1</span> Video chuno</h2>
+        <p class="hint">Anime episode ya koi bhi YouTube video ka link yahan lagao. Dost join karega to video us ke paas khud lag jayegi.</p>
+        <div class="row">
+          <input type="url" id="videoUrl" placeholder="YouTube link yahan paste karo" autocomplete="off" spellcheck="false" aria-label="YouTube video ka link">
+          <button class="btn primary" id="loadBtn" type="button">Lagao</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-room">
+        <h2 id="h-room"><span class="step-num">2</span> Room banao ya join karo</h2>
+        <p class="hint">Ek dost room banayega, doosra code laga kar join karega. Bas itna hi.</p>
+        <div class="stack">
+          <div>
+            <label class="field-label" for="myName">Tumhara naam (dost ko dikhega)</label>
+            <input type="text" id="myName" placeholder="Masalan: Taha" maxlength="24" autocomplete="name">
+          </div>
+          <button class="btn primary block" id="createBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+            Room banao
+          </button>
+          <div class="code-box" id="codeBox">
+            <div class="code-label">YE CODE DOST KO BHEJO</div>
+            <div class="code" id="roomCode">------</div>
+            <p>Dost is page ko khol kar ye code lagayega, phir tum dono jud jao ge. Page khula rakho.</p>
+            <div class="code-actions">
+              <button class="btn" id="copyCodeBtn" type="button">Code copy karo</button>
+              <button class="btn" id="copyInviteBtn" type="button">Invite message copy karo</button>
+            </div>
+          </div>
+          <div class="or">ya dost ke room mein jao</div>
+          <div class="row">
+            <input type="text" id="joinCode" placeholder="Room code" maxlength="10" autocomplete="off" spellcheck="false"
+                   style="text-transform:uppercase;letter-spacing:.12em;font-weight:700" aria-label="Room code">
+            <button class="btn" id="joinBtn" type="button">Join karo</button>
+          </div>
+          <div class="status" role="status" aria-live="polite">
+            <span class="dot" id="statusDot"></span>
+            <span id="statusText">Abhi kisi room mein nahi ho.</span>
+          </div>
+          <button class="btn block hidden" id="leaveBtn" type="button">Room chhor do</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-audio">
+        <h2 id="h-audio"><span class="step-num">3</span> Audio par baat karo</h2>
+        <p class="hint">Room banane ya join karne par browser mic ki ijazat mangega — Allow karna. Camera kabhi nahi khulega.</p>
+        <div class="audio-row">
+          <button class="mic-btn muted" id="micBtn" type="button" aria-label="Mic on ya off karo" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          </button>
+          <div class="audio-meta">
+            <div class="who" id="micWho">Mic abhi band hai</div>
+            <div class="sub" id="micSub">Room mein jate hi mic on ho jayega.</div>
+            <div class="level" id="micLevel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="vol-row">
+          <span>Dost ki awaz</span>
+          <input type="range" id="friendVol" min="0" max="100" value="100" aria-label="Dost ki awaz ka volume">
+          <span id="friendVolVal">100%</span>
+        </div>
+        <button class="btn block hidden" id="hearBtn" type="button" style="margin-top:12px">Dost ki awaz sunne ke liye yahan tap karo</button>
+        <p class="tip"><strong>Headphones laga lo.</strong> Warna video ki awaz mic mein ja kar dost ko echo sunayegi.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-chat">
+        <h2 id="h-chat">Chhoti si chat</h2>
+        <p class="hint">Mic na chale to yahan likh kar bhej do.</p>
+        <div class="chat-log" id="chatLog">
+          <p class="chat-empty" id="chatEmpty">Dost ke judne ke baad yahan messages aayenge.</p>
+        </div>
+        <div class="row">
+          <input type="text" id="chatInput" placeholder="Message likho" maxlength="500" disabled aria-label="Chat message">
+          <button class="btn primary" id="chatSend" type="button" disabled>Bhejo</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="how" aria-labelledby="h-how">
+    <h2 id="h-how">Tareeqa, teen steps mein</h2>
+    <div class="how-grid">
+      <div class="how-card">
+        <div class="n">1</div>
+        <h3>Video lagao, room banao</h3>
+        <p>YouTube ka link lagao aur "Room banao" dabao. Ek 6-harf ka code milega. Mic ki ijazat Allow kar do.</p>
+      </div>
+      <div class="how-card">
+        <div class="n">2</div>
+        <h3>Code dost ko bhejo</h3>
+        <p>Invite message copy karke WhatsApp ya jahan baat hoti hai wahan bhej do. Dost yehi page khol kar code lagayega — chahe woh kisi bhi mulk mein ho.</p>
+      </div>
+      <div class="how-card">
+        <div class="n">3</div>
+        <h3>Saath dekho, saath bolo</h3>
+        <p>Video dono ke paas ek hi jagah chalegi. Koi bhi play, pause ya aage-peeche kare, doosre ke paas bhi wohi hoga. Awaz saath saath chalti rahegi.</p>
+      </div>
+    </div>
+    <p class="notes">
+      <strong>Do baatein zehen mein rakho:</strong> kuch videos ke malik embedding band kar dete hain, woh yahan nahi chalti — aisi video par YouTube khud bata dega, phir koi doosri video lagani hogi.
+      Aur agar koi anime ek mulk mein available hai aur doosre mein nahi, to jis ke mulk mein band hai us ke paas woh nahi chalegi; dono ke paas chalne wali video chuno.
+      Agar kabhi video idhar-udhar ho jaye to "Sync karo" daba do, dono phir ek jagah aa jao ge.
+    </p>
+  </section>
+</main>
+
+<audio id="remoteAudio" autoplay playsinline></audio>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var els = {
+    stageCard:$("stageCard"), emptyStage:$("emptyStage"),
+    playBtn:$("playBtn"), playIcon:$("playIcon"), playLabel:$("playLabel"),
+    backBtn:$("backBtn"), fwdBtn:$("fwdBtn"), timeRead:$("timeRead"),
+    syncNote:$("syncNote"), syncBtn:$("syncBtn"),
+    videoUrl:$("videoUrl"), loadBtn:$("loadBtn"),
+    myName:$("myName"), createBtn:$("createBtn"), codeBox:$("codeBox"),
+    roomCode:$("roomCode"), copyCodeBtn:$("copyCodeBtn"), copyInviteBtn:$("copyInviteBtn"),
+    joinCode:$("joinCode"), joinBtn:$("joinBtn"),
+    statusDot:$("statusDot"), statusText:$("statusText"), leaveBtn:$("leaveBtn"),
+    micBtn:$("micBtn"), micWho:$("micWho"), micSub:$("micSub"), micLevel:$("micLevel"),
+    friendVol:$("friendVol"), friendVolVal:$("friendVolVal"), hearBtn:$("hearBtn"),
+    chatLog:$("chatLog"), chatEmpty:$("chatEmpty"), chatInput:$("chatInput"), chatSend:$("chatSend"),
+    remoteAudio:$("remoteAudio"), toast:$("toast")
+  };
+
+  var PEER_PREFIX = "ytwt-room-";
+  var state = {
+    role:null,            // "host" | "guest"
+    code:null,
+    peer:null, conn:null, call:null,
+    connected:false, friendName:null,
+    localStream:null, micOn:false, micDenied:false,
+    player:null, ytReady:false, videoId:null, playerReady:false,
+    playing:false, applyingRemoteUntil:0, seq:0, lastSeqSeen:0,
+    lastPollTime:0, lastPollAt:0, pendingVideo:null
+  };
+
+  /* ---------------- helpers ---------------- */
+  var toastTimer = null;
+  function toast(msg){
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ els.toast.classList.remove("show"); }, 3200);
+  }
+  function setStatus(kind, text){
+    els.statusDot.className = "dot" + (kind ? " " + kind : "");
+    els.statusText.textContent = text;
+  }
+  function myName(){ return (els.myName.value || "").trim() || "Dost"; }
+  function fmt(sec){
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    sec = Math.floor(sec);
+    var h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+    var mm = h ? String(m).padStart(2,"0") : String(m);
+    return (h ? h + ":" : "") + mm + ":" + String(s).padStart(2,"0");
+  }
+  function copyText(text, doneMsg){
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast(doneMsg); }
+      catch(e){ toast("Copy nahi hua — code haath se likh lo: " + text); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast(doneMsg); }, fallback);
+    } else fallback();
+  }
+  function makeCode(){
+    var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "";
+    var buf = new Uint32Array(6);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
+    else for (var i=0;i<6;i++) buf[i] = Math.floor(Math.random()*1e9);
+    for (var j=0;j<6;j++) out += chars[buf[j] % chars.length];
+    return out;
+  }
+
+  /* ---------------- YouTube player ---------------- */
+  var tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  tag.onerror = function(){ state.ytFailed = true; };
+  document.head.appendChild(tag);
+
+  window.onYouTubeIframeAPIReady = function(){
+    state.ytReady = true;
+    if (state.pendingVideo){
+      var p = state.pendingVideo; state.pendingVideo = null;
+      loadVideo(p.id, p.start, p.autoplay, p.remote);
+    }
+  };
+
+  function parseYouTube(input){
+    var s = (input || "").trim();
+    if (!s) return null;
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return { id:s, start:0 };
+    var url;
+    try { url = new URL(s.indexOf("://") === -1 ? "https://" + s : s); }
+    catch(e){ return null; }
+    var host = url.hostname.replace(/^www\.|^m\.|^music\./, "");
+    var id = null, start = 0;
+    var t = url.searchParams.get("t") || url.searchParams.get("start");
+    if (t){
+      var m = String(t).match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
+      if (m) start = (+m[1]||0)*3600 + (+m[2]||0)*60 + (+m[3]||0);
+    }
+    if (host === "youtu.be"){
+      id = url.pathname.split("/").filter(Boolean)[0];
+    } else if (host === "youtube.com" || host === "youtube-nocookie.com"){
+      if (url.pathname === "/watch") id = url.searchParams.get("v");
+      else {
+        var parts = url.pathname.split("/").filter(Boolean);
+        if (["shorts","live","embed","v"].indexOf(parts[0]) !== -1) id = parts[1];
+      }
+    }
+    if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) return { id:id, start:start };
+    return null;
+  }
+
+  function ensurePlayer(videoId, start, autoplay){
+    els.emptyStage.classList.add("hidden");
+    els.stageCard.classList.add("playing");
+    if (state.player && state.playerReady){
+      if (autoplay) state.player.loadVideoById({ videoId:videoId, startSeconds:start||0 });
+      else state.player.cueVideoById({ videoId:videoId, startSeconds:start||0 });
+      return;
+    }
+    if (state.player) { state.pendingVideo = { id:videoId, start:start, autoplay:autoplay, remote:false }; return; }
+    state.player = new YT.Player("player", {
+      videoId: videoId,
+      playerVars: { autoplay: autoplay ? 1 : 0, start: Math.floor(start||0), rel:0, playsinline:1, modestbranding:1 },
+      events: {
+        onReady: function(){
+          state.playerReady = true;
+          [els.playBtn, els.backBtn, els.fwdBtn].forEach(function(b){ b.disabled = false; });
+          if (state.pendingVideo){
+            var p = state.pendingVideo; state.pendingVideo = null;
+            loadVideo(p.id, p.start, p.autoplay, p.remote);
+          }
+        },
+        onStateChange: onPlayerState,
+        onError: function(e){
+          var msgs = {
+            2:"Video ka link theek nahi laga.",
+            5:"Ye video is player mein nahi chal sakti.",
+            100:"Ye video mil nahi rahi — shayad private ya delete ho gayi hai.",
+            101:"Is video ke malik ne embedding band ki hui hai, ye yahan nahi chalegi. Koi doosri video lagao.",
+            150:"Is video ke malik ne embedding band ki hui hai, ye yahan nahi chalegi. Koi doosri video lagao."
+          };
+          toast(msgs[e.data] || "Video chalane mein masla aa gaya.");
+          setPlayUI(false);
+        }
+      }
+    });
+  }
+
+  function loadVideo(id, start, autoplay, remote){
+    if (!state.ytReady){
+      if (state.ytFailed && !remote) toast("YouTube player load nahi hua. Internet check karke page refresh karo.");
+      else if (!remote) toast("YouTube player load ho raha hai, video ek lamhe mein lag jayegi.");
+      state.pendingVideo = { id:id, start:start, autoplay:autoplay, remote:remote };
+      els.emptyStage.classList.add("hidden");
+      return;
+    }
+    state.videoId = id;
+    ensurePlayer(id, start, autoplay);
+    state.lastPollTime = start || 0; state.lastPollAt = Date.now();
+  }
+
+  function setPlayUI(playing){
+    state.playing = playing;
+    els.playIcon.setAttribute("d", playing ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5.5v13l11-6.5z");
+    els.playLabel.textContent = playing ? "Pause" : "Play";
+  }
+
+  function onPlayerState(e){
+    var YTS = window.YT && YT.PlayerState;
+    if (!YTS) return;
+    var now = Date.now();
+    if (e.data === YTS.PLAYING){
+      setPlayUI(true);
+      if (now > state.applyingRemoteUntil) sendSync("play");
+    } else if (e.data === YTS.PAUSED){
+      setPlayUI(false);
+      if (now > state.applyingRemoteUntil) sendSync("pause");
+    } else if (e.data === YTS.ENDED){
+      setPlayUI(false);
+    } else if (e.data === YTS.BUFFERING){
+      els.syncNote.textContent = "Video buffer ho rahi hai…";
+      setTimeout(updateSyncNote, 2500);
+    }
+    state.lastPollTime = safeTime(); state.lastPollAt = now;
+  }
+
+  function safeTime(){
+    try { return (state.player && state.playerReady) ? state.player.getCurrentTime() || 0 : 0; }
+    catch(e){ return 0; }
+  }
+  function safeDuration(){
+    try { return (state.player && state.playerReady) ? state.player.getDuration() || 0 : 0; }
+    catch(e){ return 0; }
+  }
+  function updateSyncNote(){
+    els.syncNote.textContent = state.connected
+      ? ("Dost ke saath sync hai" + (state.friendName ? " — " + state.friendName : ""))
+      : "Akele dekh rahe ho";
+  }
+
+  /* Poll: time readout + seek detection */
+  setInterval(function(){
+    if (!state.playerReady) return;
+    var t = safeTime(), d = safeDuration(), now = Date.now();
+    els.timeRead.textContent = fmt(t) + " / " + fmt(d);
+    if (state.lastPollAt){
+      var expected = state.lastPollTime + (state.playing ? (now - state.lastPollAt)/1000 : 0);
+      if (Math.abs(t - expected) > 2.2 && now > state.applyingRemoteUntil && state.videoId){
+        sendSync("seek");
+      }
+    }
+    state.lastPollTime = t; state.lastPollAt = now;
+  }, 700);
+
+  els.loadBtn.addEventListener("click", function(){
+    var parsed = parseYouTube(els.videoUrl.value);
+    if (!parsed){ toast("Ye YouTube ka sahi link nahi laga. Video ka link copy karke lagao."); els.videoUrl.focus(); return; }
+    loadVideo(parsed.id, parsed.start, true, false);
+    if (state.connected){
+      send({ type:"load", videoId:parsed.id, time:parsed.start, playing:true });
+      toast("Video lag gayi, dost ke paas bhi lag gayi hai.");
+    } else {
+      toast("Video lag gayi. Ab room banao ya dost ke room mein join karo.");
+    }
+  });
+  els.videoUrl.addEventListener("keydown", function(e){ if (e.key === "Enter") els.loadBtn.click(); });
+
+  els.playBtn.addEventListener("click", function(){
+    if (!state.playerReady) return;
+    if (state.playing) state.player.pauseVideo(); else state.player.playVideo();
+  });
+  els.backBtn.addEventListener("click", function(){ seekBy(-10); });
+  els.fwdBtn.addEventListener("click", function(){ seekBy(10); });
+  function seekBy(delta){
+    if (!state.playerReady) return;
+    var target = Math.max(0, safeTime() + delta);
+    state.player.seekTo(target, true);
+    setTimeout(function(){ sendSync("seek"); }, 250);
+  }
+  els.syncBtn.addEventListener("click", function(){
+    if (!state.connected) return;
+    send({ type:"state-request" });
+    toast("Dost se sync manga hai…");
+  });
+
+  /* ---------------- sync messaging ---------------- */
+  function send(obj){
+    if (!state.conn || !state.conn.open) return;
+    obj.seq = ++state.seq;
+    try { state.conn.send(obj); } catch(e){}
+  }
+  function sendSync(kind){
+    if (!state.connected || !state.videoId) return;
+    send({ type:kind, videoId:state.videoId, time:safeTime(), playing:state.playing });
+  }
+  function applyRemote(fn){
+    state.applyingRemoteUntil = Date.now() + 900;
+    fn();
+    setTimeout(function(){
+      state.lastPollTime = safeTime(); state.lastPollAt = Date.now();
+    }, 350);
+  }
+  function handleMessage(msg){
+    if (!msg || typeof msg !== "object") return;
+    if (typeof msg.seq === "number"){
+      if (msg.seq <= state.lastSeqSeen && msg.type !== "hello") return;
+      state.lastSeqSeen = msg.seq;
+    }
+    switch(msg.type){
+      case "hello":
+        state.friendName = msg.name || "Dost";
+        updateSyncNote(); refreshMicUI();
+        addChat("sys", state.friendName + " room mein aa gaya hai.");
+        if (state.role === "host") sendState();
+        break;
+      case "state-request":
+        sendState();
+        break;
+      case "state":
+      case "load": {
+        var startAt = (msg.time || 0) + (msg.playing ? 0.4 : 0);
+        if (msg.videoId && msg.videoId !== state.videoId){
+          applyRemote(function(){ loadVideo(msg.videoId, startAt, !!msg.playing, true); });
+          toast("Dost ne video laga di hai.");
+        } else if (msg.videoId && state.playerReady){
+          applyRemote(function(){
+            if (Math.abs(safeTime() - (msg.time||0)) > 1.2) state.player.seekTo(startAt, true);
+            if (msg.playing) state.player.playVideo(); else state.player.pauseVideo();
+          });
+        }
+        break;
+      }
+      case "play":
+        if (state.playerReady) applyRemote(function(){
+          if (Math.abs(safeTime() - (msg.time||0)) > 1.5) state.player.seekTo(msg.time||0, true);
+          state.player.playVideo();
+        });
+        break;
+      case "pause":
+        if (state.playerReady) applyRemote(function(){
+          state.player.pauseVideo();
+          if (Math.abs(safeTime() - (msg.time||0)) > 1.5) state.player.seekTo(msg.time||0, true);
+        });
+        break;
+      case "seek":
+        if (state.playerReady) applyRemote(function(){
+          state.player.seekTo(msg.time||0, true);
+          if (msg.playing) state.player.playVideo(); else state.player.pauseVideo();
+        });
+        break;
+      case "chat":
+        addChat("them", msg.text || "", msg.name || state.friendName || "Dost");
+        break;
+    }
+  }
+  function sendState(){
+    send({ type:"state", videoId:state.videoId, time:safeTime(), playing:state.playing });
+  }
+
+  /* ---------------- chat ---------------- */
+  function addChat(kind, text, from){
+    if (els.chatEmpty) { els.chatEmpty.remove(); els.chatEmpty = null; }
+    var div = document.createElement("div");
+    div.className = "msg " + kind;
+    if (from && kind !== "sys"){
+      var f = document.createElement("span");
+      f.className = "from"; f.textContent = from;
+      div.appendChild(f);
+    }
+    div.appendChild(document.createTextNode(text));
+    els.chatLog.appendChild(div);
+    els.chatLog.scrollTop = els.chatLog.scrollHeight;
+  }
+  function sendChat(){
+    var text = els.chatInput.value.trim();
+    if (!text || !state.connected) return;
+    send({ type:"chat", text:text, name:myName() });
+    addChat("me", text, myName());
+    els.chatInput.value = "";
+  }
+  els.chatSend.addEventListener("click", sendChat);
+  els.chatInput.addEventListener("keydown", function(e){ if (e.key === "Enter") sendChat(); });
+
+  /* ---------------- mic / audio ---------------- */
+  function silentStream(){
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var dest = ctx.createMediaStreamDestination();
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
+      return dest.stream;
+    } catch(e){ return new MediaStream(); }
+  }
+  function ensureMic(){
+    if (state.localStream && !state.micDenied) return Promise.resolve(state.localStream);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      state.micDenied = true;
+      state.localStream = silentStream();
+      refreshMicUI();
+      return Promise.resolve(state.localStream);
+    }
+    return navigator.mediaDevices.getUserMedia({
+      audio:{ echoCancellation:true, noiseSuppression:true, autoGainControl:true },
+      video:false
+    }).then(function(stream){
+      state.localStream = stream;
+      state.micDenied = false;
+      state.micOn = true;
+      startLevelMeter(stream);
+      refreshMicUI();
+      replaceCallTrack(stream);
+      return stream;
+    }).catch(function(){
+      state.micDenied = true; state.micOn = false;
+      if (!state.localStream) state.localStream = silentStream();
+      refreshMicUI();
+      toast("Mic ki ijazat nahi mili. Video saath chalegi, lekin tumhari awaz dost tak nahi jayegi.");
+      return state.localStream;
+    });
+  }
+  function replaceCallTrack(stream){
+    try {
+      if (!state.call || !state.call.peerConnection) return;
+      var track = stream.getAudioTracks()[0];
+      if (!track) return;
+      var senders = state.call.peerConnection.getSenders();
+      for (var i=0;i<senders.length;i++){
+        if (senders[i].track && senders[i].track.kind === "audio"){ senders[i].replaceTrack(track); break; }
+      }
+    } catch(e){}
+  }
+  function refreshMicUI(){
+    var on = state.micOn && !state.micDenied;
+    els.micBtn.classList.toggle("muted", !on);
+    els.micBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    if (state.micDenied){
+      els.micWho.textContent = "Mic band hai";
+      els.micSub.textContent = "Ijazat nahi mili. Mic wale button ko dabao aur Allow karo.";
+    } else if (on){
+      els.micWho.textContent = "Tumhara mic on hai";
+      els.micSub.textContent = state.connected
+        ? (state.friendName || "Dost") + " tumhein sun sakta hai. Band karne ke liye mic dabao."
+        : "Dost ke judte hi woh tumhein sun sakega.";
+    } else if (state.localStream){
+      els.micWho.textContent = "Mic mute hai";
+      els.micSub.textContent = "Dost tumhein nahi sun sakta. On karne ke liye mic dabao.";
+    } else {
+      els.micWho.textContent = "Mic abhi band hai";
+      els.micSub.textContent = "Room mein jate hi mic on ho jayega.";
+    }
+  }
+  els.micBtn.addEventListener("click", function(){
+    if (state.micDenied || !state.localStream){
+      ensureMic().then(function(){ if (!state.micDenied) toast("Mic on ho gaya."); });
+      return;
+    }
+    state.micOn = !state.micOn;
+    state.localStream.getAudioTracks().forEach(function(t){ t.enabled = state.micOn; });
+    refreshMicUI();
+    toast(state.micOn ? "Mic on hai." : "Mic mute kar diya.");
+  });
+  els.friendVol.addEventListener("input", function(){
+    els.remoteAudio.volume = els.friendVol.value / 100;
+    els.friendVolVal.textContent = els.friendVol.value + "%";
+  });
+  els.hearBtn.addEventListener("click", function(){
+    els.remoteAudio.play().then(function(){ els.hearBtn.classList.add("hidden"); }).catch(function(){});
+  });
+
+  var levelCtx = null, levelAnalyser = null, levelBars = els.micLevel.children;
+  function startLevelMeter(stream){
+    try {
+      levelCtx = levelCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var src = levelCtx.createMediaStreamSource(stream);
+      levelAnalyser = levelCtx.createAnalyser();
+      levelAnalyser.fftSize = 256;
+      src.connect(levelAnalyser);
+      var data = new Uint8Array(levelAnalyser.frequencyBinCount);
+      (function tick(){
+        if (!levelAnalyser) return;
+        levelAnalyser.getByteFrequencyData(data);
+        var sum = 0;
+        for (var i=0;i<data.length;i++) sum += data[i];
+        var level = Math.min(1, (sum/data.length) / 90);
+        if (!state.micOn) level = 0;
+        for (var b=0;b<levelBars.length;b++){
+          var lit = level * levelBars.length > b;
+          levelBars[b].className = lit ? "lit" : "";
+          levelBars[b].style.height = (4 + (b+1) * 1.4) + "px";
+        }
+        requestAnimationFrame(tick);
+      })();
+    } catch(e){}
+  }
+
+  /* ---------------- peer connection ---------------- */
+  function peerAvailable(){
+    if (typeof window.Peer === "undefined"){
+      toast("Connection wali library load nahi hui. Internet check karke page refresh karo.");
+      return false;
+    }
+    return true;
+  }
+  function setConnectedUI(connected){
+    state.connected = connected;
+    els.syncBtn.disabled = !connected;
+    els.chatInput.disabled = !connected;
+    els.chatSend.disabled = !connected;
+    els.leaveBtn.classList.toggle("hidden", !(connected || state.peer));
+    els.createBtn.disabled = !!state.peer;
+    els.joinBtn.disabled = !!state.peer;
+    updateSyncNote(); refreshMicUI();
+  }
+  function wireConn(conn){
+    state.conn = conn;
+    conn.on("open", function(){
+      setConnectedUI(true);
+      setStatus("on", state.role === "host"
+        ? "Dost jud gaya hai. Video aur awaz dono saath chal rahe hain."
+        : "Room mein jud gaye ho. Video aur awaz dono saath chal rahe hain.");
+      send({ type:"hello", name:myName() });
+      if (state.role === "guest") send({ type:"state-request" });
+    });
+    conn.on("data", handleMessage);
+    conn.on("close", function(){
+      if (state.conn === conn) state.conn = null;
+      setConnectedUI(false);
+      setStatus("err", "Dost ka connection band ho gaya. Woh dobara join kar sakta hai, code wohi rahega.");
+      addChat("sys", "Dost ka connection band ho gaya.");
+    });
+    conn.on("error", function(){
+      setStatus("err", "Connection mein masla aa gaya. Page refresh karke dobara try karo.");
+    });
+  }
+  function wireCall(call){
+    state.call = call;
+    call.on("stream", function(remote){
+      els.remoteAudio.srcObject = remote;
+      els.remoteAudio.volume = els.friendVol.value / 100;
+      var p = els.remoteAudio.play();
+      if (p && p.catch) p.catch(function(){ els.hearBtn.classList.remove("hidden"); });
+    });
+    call.on("close", function(){
+      if (state.call === call) state.call = null;
+    });
+    call.on("error", function(){});
+  }
+  function peerError(err){
+    var type = err && err.type;
+    if (type === "peer-unavailable"){
+      setStatus("err", "Ye code wala room nahi mila. Code check karo, aur dost se kaho woh room bana kar page khula rakhe.");
+      teardown(false);
+    } else if (type === "unavailable-id"){
+      /* host code collision: retry with a fresh code */
+      if (state.role === "host"){ state.peer = null; createRoom(); }
+    } else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed"){
+      setStatus("err", "Network ka masla hai. Internet check karke dobara try karo.");
+    } else if (type === "browser-incompatible"){
+      setStatus("err", "Ye browser audio call support nahi karta. Chrome ya Edge mein kholo.");
+    } else {
+      setStatus("err", "Connection nahi ban saka. Dobara try karo.");
+    }
+  }
+
+  function createRoom(){
+    if (!peerAvailable()) return;
+    state.role = "host";
+    state.code = makeCode();
+    setStatus("wait", "Room ban raha hai…");
+    els.createBtn.disabled = true; els.joinBtn.disabled = true;
+    ensureMic().then(function(stream){
+      var peer = new Peer(PEER_PREFIX + state.code.toLowerCase(), { debug:0 });
+      state.peer = peer;
+      peer.on("open", function(){
+        els.roomCode.textContent = state.code;
+        els.codeBox.classList.add("show");
+        els.leaveBtn.classList.remove("hidden");
+        setStatus("wait", "Room tayyar hai. Code dost ko bhejo, us ke join karne ka intezar hai…");
+        toast("Room ban gaya. Code: " + state.code);
+      });
+      peer.on("connection", function(conn){ wireConn(conn); });
+      peer.on("call", function(call){
+        call.answer(stream);
+        wireCall(call);
+      });
+      peer.on("disconnected", function(){ try { peer.reconnect(); } catch(e){} });
+      peer.on("error", peerError);
+    });
+  }
+
+  function joinRoom(){
+    if (!peerAvailable()) return;
+    var code = (els.joinCode.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 6){
+      toast("Room code 6 harf ka hota hai. Dost se mila hua code theek se lagao.");
+      els.joinCode.focus();
+      return;
+    }
+    state.role = "guest";
+    state.code = code;
+    setStatus("wait", "Room mein jud rahe ho…");
+    els.createBtn.disabled = true; els.joinBtn.disabled = true;
+    ensureMic().then(function(stream){
+      var peer = new Peer({ debug:0 });
+      state.peer = peer;
+      peer.on("open", function(){
+        var hostId = PEER_PREFIX + code.toLowerCase();
+        wireConn(peer.connect(hostId, { reliable:true }));
+        wireCall(peer.call(hostId, stream));
+      });
+      peer.on("disconnected", function(){ try { peer.reconnect(); } catch(e){} });
+      peer.on("error", peerError);
+    });
+  }
+
+  function teardown(announce){
+    try { if (state.conn) state.conn.close(); } catch(e){}
+    try { if (state.call) state.call.close(); } catch(e){}
+    try { if (state.peer) state.peer.destroy(); } catch(e){}
+    state.conn = null; state.call = null; state.peer = null;
+    state.role = null; state.code = null; state.friendName = null;
+    state.lastSeqSeen = 0;
+    els.codeBox.classList.remove("show");
+    els.remoteAudio.srcObject = null;
+    setConnectedUI(false);
+    setStatus("", "Abhi kisi room mein nahi ho.");
+    if (announce) toast("Room chhor diya.");
+  }
+
+  els.createBtn.addEventListener("click", createRoom);
+  els.joinBtn.addEventListener("click", joinRoom);
+  els.joinCode.addEventListener("keydown", function(e){ if (e.key === "Enter") joinRoom(); });
+  els.leaveBtn.addEventListener("click", function(){ teardown(true); });
+  els.copyCodeBtn.addEventListener("click", function(){
+    if (state.code) copyText(state.code, "Code copy ho gaya: " + state.code);
+  });
+  els.copyInviteBtn.addEventListener("click", function(){
+    if (!state.code) return;
+    copyText(
+      "Mere saath YouTube par anime dekho. Watch Together wala page kholo aur ye room code lagao: " + state.code +
+      " — video aur awaz dono saath chalegi. Headphones laga lena.",
+      "Invite message copy ho gaya. Dost ko bhej do."
+    );
+  });
+
+  refreshMicUI();
+})();
+</script>
+</body>
+</html>
