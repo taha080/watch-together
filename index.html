@@ -1045,18 +1045,29 @@
     var signalOverride = new URLSearchParams(location.search).get("signal");
     if (signalOverride) SIGNAL_BROKERS = [signalOverride];
   } catch(e){}
-  var ICE_SERVERS = [
+  /* Primary relay: Metered Open Relay (free monthly quota). Backup relays are
+     deliberately NOT in the primary list: they are only switched on for a peer
+     after the primary path has actually failed (e.g. the free quota ran out),
+     so the backup quota is never burned while the primary still works. */
+  var ICE_PRIMARY = [
     { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
     { urls: "stun:stun.cloudflare.com:3478" },
     { urls: "stun:global.stun.twilio.com:3478" },
-    /* Free public TURN relays (Open Relay Project demo credentials, published
+    /* Free public TURN relay (Open Relay Project demo credentials, published
        by the project for exactly this use) so strict NAT / mobile data in
        Pakistan and elsewhere can still connect when direct UDP is blocked. */
     { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443",
              "turns:openrelay.metered.ca:443"],
-      username: "openrelayproject", credential: "openrelayproject" },
-    { urls: "turn:0.peerjs.com:3478", username: "peerjs", credential: "peerjsp" }
+      username: "openrelayproject", credential: "openrelayproject" }
   ];
+  var ICE_BACKUP = [
+    { urls: "turn:0.peerjs.com:3478", username: "peerjs", credential: "peerjsp" },
+    { urls: ["turn:freestun.net:3479", "turns:freestun.net:5350"],
+      username: "free", credential: "free" }
+  ];
+  function iceServersFor(peer){
+    return peer && peer.useBackup ? ICE_PRIMARY.concat(ICE_BACKUP) : ICE_PRIMARY;
+  }
 
   function roomTopic(code){
     /* Topic is a hash of the code so the code itself is not sitting in a
@@ -1376,6 +1387,7 @@
 
   function closePeerConnection(peer){
     clearTimeout(peer.iceTimer); peer.iceTimer = null;
+    clearTimeout(peer.connectTimer); peer.connectTimer = null;
     clearTimeout(peer.closeTimer); peer.closeTimer = null;
     try { if (peer.dc) peer.dc.close(); } catch(e){}
     try { if (peer.pc) peer.pc.close(); } catch(e){}
@@ -1401,6 +1413,7 @@
     if (peer){ peer.name = member.name; return peer; }
     peer = { id:member.id, name:member.name, pc:null, dc:null, dcOpen:false,
              micOn:null, speaking:false, iceRestarts:0, iceTimer:null,
+             useBackup:false, connectTimer:null,
              closeTimer:null, pendingIce:[], audioEl:null, analyser:null,
              audioSource:null, offerMade:false };
     state.peers[member.id] = peer;
@@ -1424,7 +1437,16 @@
     }
     closePeerConnection(peer);
     var gen = state.sessionGen;
-    var pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 });
+    var pc = new RTCPeerConnection({ iceServers: iceServersFor(peer), iceCandidatePoolSize: 4 });
+    /* If this connection never gets through (e.g. the primary relay quota is
+       exhausted, so no relay path exists), treat it as a failure so the
+       restart logic can switch this peer to the backup relays. */
+    clearTimeout(peer.connectTimer);
+    peer.connectTimer = setTimeout(function(){
+      if (gen === state.sessionGen && peer.pc === pc &&
+          pc.connectionState !== "connected" && pc.connectionState !== "closed")
+        restartIce(peer);
+    }, 20000);
     peer.pc = pc;
     pc.onicecandidate = function(ev){
       if (gen !== state.sessionGen || !ev.candidate || !state.signaling) return;
@@ -1442,6 +1464,7 @@
       if (pc.connectionState === "connected"){
         peer.iceRestarts = 0;
         clearTimeout(peer.iceTimer); peer.iceTimer = null;
+        clearTimeout(peer.connectTimer); peer.connectTimer = null;
         updateRoomStatus();
       } else if (pc.connectionState === "disconnected"){
         clearTimeout(peer.iceTimer);
@@ -1514,9 +1537,26 @@
       });
     }).catch(function(){});
   }
+  function switchToBackupRelays(peer){
+    /* Primary relay path is dead (quota exhausted or server down): rebuild
+       this peer connection with the backup relays added. Only ever reached
+       after the primary has failed, never before. */
+    peer.useBackup = true;
+    peer.iceRestarts = 0;
+    closePeerConnection(peer);
+    if (isOfferer(peer)) startPeerConnection(peer, true);
+    else {
+      startPeerConnection(peer, false);
+      if (state.signaling)
+        state.signaling.publish({ kind:"restart-request", to:peer.id });
+    }
+  }
   function restartIce(peer){
     if (!peer.pc || rosterIndex(peer.id) === -1) return;
-    if (peer.iceRestarts >= 2){ failPeer(peer); return; }
+    if (peer.iceRestarts >= 2){
+      if (!peer.useBackup){ switchToBackupRelays(peer); return; }
+      failPeer(peer); return;
+    }
     peer.iceRestarts++;
     if (isOfferer(peer)) makeOffer(peer, true);
     else if (state.signaling)
@@ -1725,6 +1765,18 @@
         if (rosterIndex(msg.from) === -1) return;
         var peer = ensurePeer({ id:msg.from, name:memberName(msg.from) });
         if (isOfferer(peer) && peer.pc && peer.dcOpen) return; /* glare guard */
+        if (peer.pc && peer.pc.remoteDescription &&
+            peer.pc.connectionState !== "connected"){
+          var oldUfrag = /a=ice-ufrag:(\S+)/.exec(peer.pc.remoteDescription.sdp || "");
+          var newUfrag = /a=ice-ufrag:(\S+)/.exec((msg.sdp && msg.sdp.sdp) || "");
+          if (oldUfrag && newUfrag && oldUfrag[1] !== newUfrag[1]){
+            /* They rebuilt their side (backup relay switch): rebuild ours
+               the same way so the relay sets match. */
+            peer.useBackup = true;
+            peer.iceRestarts = 0;
+            closePeerConnection(peer);
+          }
+        }
         if (!peer.pc || peer.pc.connectionState === "closed" ||
             peer.pc.connectionState === "failed")
           startPeerConnection(peer, false);
