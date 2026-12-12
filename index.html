@@ -408,7 +408,7 @@
   var state = {
     role:null,            // "host" | "guest"
     code:null, inRoom:false, admitted:false,
-    myId:null, hostId:null, hostGone:false,
+    myId:null, hostId:null, hostGone:false, lastRosterAt:0,
     roster:[],            // [{id, name}] in join order; roster[0] is the host
     peers:{},             // id -> peer connection entry (mesh: one per other person)
     signaling:null, onSignalReady:null,
@@ -1516,7 +1516,7 @@
         peer.closeTimer = setTimeout(function(){
           if (gen === state.sessionGen && isHost() && !peer.dcOpen &&
               rosterIndex(peer.id) !== -1) removeMember(peer.id);
-        }, 10000);
+        }, 25000);
       } else if (peer.id === state.hostId){
         scheduleElection(8000);
       }
@@ -1635,6 +1635,7 @@
     if (!state.admitted){
       if (!containsMe || msg.hostId !== msg.from) return;
       state.admitted = true;
+      state.lastRosterAt = Date.now();
       state.hostId = msg.hostId;
       state.hostGone = false;
       clearInterval(state.joinTimer); state.joinTimer = null;
@@ -1653,7 +1654,20 @@
     }
     /* Admitted: only the current host (or the expected next host after the
        old host vanished) may update the roster. */
-    if (msg.from !== state.hostId) return;
+    if (msg.from !== state.hostId){
+      /* Healing: if we wrongly declared the host gone (e.g. signaling was
+         briefly unreachable and our direct channel to the host never opened,
+         common for a late joiner who still has to build 3+ peer links), the
+         real host is still broadcasting a roster that contains us. Adopt it
+         instead of ignoring it and cascading down to a solo room. */
+      var hostPeer = state.peers[state.hostId];
+      if (msg.hostId === msg.from && containsMe && members.length > 1 &&
+          (state.hostGone || !hostPeer || !hostPeer.dcOpen)){
+        state.hostId = msg.hostId;
+        state.hostGone = false;
+      } else return;
+    }
+    state.lastRosterAt = Date.now();
     if (!containsMe){
       teardown(false);
       setStatus("err", "You are no longer in the room. Join again with the code if you want back in.");
@@ -1689,6 +1703,13 @@
       if (!state.inRoom || isHost() || !state.admitted) return;
       var hp = state.peers[state.hostId];
       if (hp && hp.dcOpen){ scheduleElection(8000); return; }
+      /* A roster broadcast from the host within the last 20s proves the host
+         is still here, even if our direct data channel to them never opened
+         (strict NAT / relay trouble). Declaring them gone here is what used
+         to cascade a late joiner down to a solo room. */
+      if (Date.now() - state.lastRosterAt < 20000){
+        scheduleElection(8000); return;
+      }
       hostLost();
     }, ms || 8000);
   }
