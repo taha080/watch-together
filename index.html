@@ -413,7 +413,7 @@
     peers:{},             // id -> peer connection entry (mesh: one per other person)
     signaling:null, onSignalReady:null,
     joinTimer:null, rosterTimer:null, electionTimer:null, connectTimer:null,
-    heartbeatTimer:null,
+    heartbeatTimer:null, presenceTimer:null, lastPresence:{}, clientId:null,
     connected:false,      // at least one peer data channel is open
     localStream:null, micOn:false, micDenied:false, speaking:false,
     player:null, ytReady:false, videoId:null, playerReady:false,
@@ -456,6 +456,21 @@
     if (navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){ toast(doneMsg); }, fallback);
     } else fallback();
+  }
+  /* Stable per-device identity (survives refresh / rejoin / second tab) so
+     the host can recognise the same person coming back and replace their
+     old roster entry instead of counting them twice as a ghost. */
+  function myClientId(){
+    if (state.clientId) return state.clientId;
+    var id = null;
+    try { id = localStorage.getItem("ytwt-client-id"); } catch(e){}
+    if (!id){
+      id = "c-" + Math.random().toString(36).slice(2, 12) +
+           Math.random().toString(36).slice(2, 8);
+      try { localStorage.setItem("ytwt-client-id", id); } catch(e){}
+    }
+    state.clientId = id;
+    return id;
   }
   function makeCode(){
     var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "";
@@ -1596,17 +1611,39 @@
       videoId: state.videoId, time: safeTime(), playing: state.playing
     });
   }
-  function admitGuest(id, name){
+  function admitGuest(id, name, clientId){
+    state.lastPresence[id] = Date.now();
     if (rosterIndex(id) !== -1){
       updateRosterName(id, name);
       broadcastRoster();
       return;
     }
+    /* Same device rejoining (refresh, reconnect, second tab) gets a new
+       peer id every session. If an existing entry carries the same stable
+       client id, it is the same person: swap the id in place (keeping
+       join order) instead of adding a duplicate ghost person. */
+    if (clientId){
+      for (var i = 0; i < state.roster.length; i++){
+        var m = state.roster[i];
+        if (m.clientId === clientId && m.id !== state.myId){
+          var oldId = m.id;
+          m.id = id;
+          m.name = (name || m.name || "Friend").slice(0, 24);
+          delete state.lastPresence[oldId];
+          closePeer(oldId);
+          broadcastRoster();
+          syncPeersWithRoster();
+          updateRoomStatus();
+          renderPeople();
+          return;
+        }
+      }
+    }
     if (state.roster.length >= MAX_PEOPLE){
       state.signaling.publish({ kind:"room-full", to:id });
       return;
     }
-    state.roster.push({ id:id, name:(name || "Friend").slice(0, 24) });
+    state.roster.push({ id:id, name:(name || "Friend").slice(0, 24), clientId:clientId || null });
     broadcastRoster();
     syncPeersWithRoster();
     addChat("sys", (name || "Friend") + " joined the room. " +
@@ -1720,7 +1757,7 @@
     state.roster = state.roster.filter(function(m){ return m.id !== oldHostId; });
     closePeer(oldHostId);
     if (!state.roster.length)
-      state.roster = [{ id:state.myId, name:myName() }];
+      state.roster = [{ id:state.myId, name:myName(), clientId:myClientId() }];
     addChat("sys", oldName + " (host) left the room.");
     var next = state.roster[0];
     syncPeersWithRoster();
@@ -1766,7 +1803,10 @@
     if (msg.to && msg.to !== state.myId) return;
     switch(msg.kind){
       case "join-request":
-        if (isHost()) admitGuest(msg.from, msg.name);
+        if (isHost()) admitGuest(msg.from, msg.name, msg.clientId);
+        break;
+      case "presence":
+        if (isHost()) state.lastPresence[msg.from] = Date.now();
         break;
       case "roster":
         handleRoster(msg);
@@ -1865,7 +1905,7 @@
     if (state.role === "host"){
       state.admitted = true;
       state.hostId = state.myId;
-      state.roster = [{ id:state.myId, name:myName() }];
+      state.roster = [{ id:state.myId, name:myName(), clientId:myClientId() }];
     } else {
       state.admitted = false;
       state.hostId = null;
@@ -1885,6 +1925,27 @@
       if (gen !== state.sessionGen) return;
       if (isHost()) broadcastRoster();
     }, 4000);
+    /* Presence: guests announce themselves every 10s; the host drops a
+       member only when BOTH their presence has been silent for 45s AND
+       their direct data channel is closed. That cleans up ghosts left by
+       a closed tab / lost phone without ever kicking a live member whose
+       signaling hiccuped (the old solo-drop bug). */
+    clearInterval(state.presenceTimer);
+    state.presenceTimer = setInterval(function(){
+      if (gen !== state.sessionGen || !state.inRoom || !state.signaling) return;
+      if (isHost()){
+        var now = Date.now();
+        state.roster.slice().forEach(function(m){
+          if (m.id === state.myId) return;
+          var peer = state.peers[m.id];
+          var silentFor = now - (state.lastPresence[m.id] || 0);
+          if (silentFor > 45000 && !(peer && peer.dcOpen))
+            removeMember(m.id);
+        });
+      } else if (state.admitted) {
+        state.signaling.publish({ kind:"presence" });
+      }
+    }, 10000);
     updateConnected();
   }
 
@@ -1943,7 +2004,7 @@
         setStatus("wait", "Looking for the room…");
         var announce = function(){
           if (gen !== state.sessionGen || state.admitted || !state.signaling) return;
-          state.signaling.publish({ kind:"join-request", name:myName() });
+          state.signaling.publish({ kind:"join-request", name:myName(), clientId:myClientId() });
         };
         announce();
         clearInterval(state.joinTimer);
@@ -1961,6 +2022,8 @@
     clearTimeout(state.connectTimer); state.connectTimer = null;
     clearInterval(state.heartbeatTimer); state.heartbeatTimer = null;
     clearInterval(state.rosterTimer); state.rosterTimer = null;
+    clearInterval(state.presenceTimer); state.presenceTimer = null;
+    state.lastPresence = {};
     clearInterval(state.joinTimer); state.joinTimer = null;
     clearTimeout(state.electionTimer); state.electionTimer = null;
     Object.keys(state.peers).forEach(function(id){ closePeer(id); });
@@ -1995,6 +2058,13 @@
     if (state.inRoom){
       broadcast({ type:"name", name:myName() });
       if (isHost()) broadcastRoster();
+    }
+  });
+  /* Best-effort goodbye when the tab closes or refreshes, so the host can
+     free the slot immediately instead of leaving a ghost in the list. */
+  window.addEventListener("pagehide", function(){
+    if (state.signaling && state.inRoom){
+      try { state.signaling.publish({ kind:"bye" }); } catch(e){}
     }
   });
   els.createBtn.addEventListener("click", createRoom);
